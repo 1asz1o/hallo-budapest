@@ -1,0 +1,56 @@
+import csv,json,glob,re,collections,unicodedata,sys,os
+import parse4
+SRC='/home/claude/work/full/1929_v43_base.csv'
+DST=os.environ.get('DST','/mnt/user-data/outputs/AI_BP_TELEFON/04_adat_ocr/013_BPTEL_1929-05_tetelek_v8.csv')
+R=list(csv.DictReader(open(SRC,encoding='utf-8-sig'),delimiter=';')); byid={r['id']:r for r in R}
+for r in R: r['forras']='ocr'; r['megj_lm']=''
+def nz(s): return re.sub(r'[\s.,]','',s or '').lower()
+def na(s): return ''.join(c for c in unicodedata.normalize('NFD',nz(s)) if unicodedata.category(c)!='Mn')
+st=collections.Counter(); ch=collections.Counter(); new=[]; drop=set(); log=[]
+for f in sorted(glob.glob('/home/claude/work/vis/tr/'+os.environ.get('GL','m*')+'.txt')):
+    ids=json.load(open(f.replace('/tr/','/').replace('.txt','.json')))
+    for ln in open(f,encoding='utf-8'):
+        p=ln.rstrip('\n').split('|')
+        if len(p)<10: continue
+        idx,T,nev,tel,ker,utca,hsz,kp,szam,megj=p[:10]; m=re.match(r'(\d+)([a-z]?)',idx); eid=ids[int(m.group(1))-1]; suf=m.group(2)
+        if eid not in byid: st['megszunt_id_'+T]+=1; continue
+        r=byid[eid]
+        st['lap_sor']+=1
+        if T=='x': r['megj_lm']=megj; r['forras']='latasmodell_nem_tetel' if megj in('hirdetés','nem tétel','utaló') else r['forras']; st['x_'+megj.split(',')[0]]+=1; continue
+        vals=dict(nev=nev,kerulet=ker,utca=utca,hazszam=hsz,kozpont=kp,szam=szam,telepules=tel.replace('Ujpest','Újpest') if tel else ('Budapest' if ker else ''))
+        if suf and T in('a','f'):                       # altétel vagy a blokkban rejtőző külön főtétel
+            n=dict(r); n.update(vals); n['id']=eid+'-v'+suf; n['type']='al' if T=='a' else 'fo'; n['szulo']=eid if T=='a' else ''
+            n['nev']=nev if T=='f' else ''; n['jelleg']=nev if T=='a' else ''; n['forras']='latasmodell'; n['megj_lm']=megj; n['szam_bizonytalan']=''; n['kerulet_forras']='nyomat' if ker else ''
+            for k in ('nev_ocr','utca_ocr','kerulet_ocr','tovabbi_szam','elohivo'): n[k]=''
+            n['lakas']='1' if re.search(r'[Ll]ak',nev) else '0'; new.append(n); st['uj_'+n['type']]+=1
+            if T=='a': drop.add(eid)                    # a régi OCR-altételek helyére lépnek
+            continue
+        was=r['type']; st['volt_'+was]+=1
+        if T=='p':
+            for k in ('nev','kerulet','utca','hazszam'):
+                if vals[k] and na(vals[k])!=na(r.get(k,'')): ch['p_'+k]+=1; r[k]=vals[k]
+            if vals['telepules'] and not r.get('telepules'): r['telepules']=vals['telepules']
+            r['forras']='latasmodell_reszleges'; r['megj_lm']=megj
+            if was=='szam_nelkul': r['type']='fo'; r['szam_bizonytalan']='2'; r['szulo']=''
+            st['reszleges']+=1; continue
+        tgt='al' if T=='a' else 'fo'
+        if was in('fo','al'):
+            for k,strict in (('szam',1),('kozpont',1),('nev',0),('kerulet',1),('utca',0),('hazszam',1)):
+                if T=='a' and k=='nev': continue
+                old=r.get(k,''); 
+                if nz(old)!=nz(vals[k]): ch[k]+=1; ch[k+'_ekezeten_tul']+= (na(old)!=na(vals[k])); log.append((eid,k,old,vals[k]))
+            st['javitott_tetel']+= any(nz(r.get(k,''))!=nz(vals[k]) for k in ('szam','kozpont','kerulet','utca','hazszam')+(()if T=='a' else('nev',)))
+        else: st['blokkbol_tetel']+=1
+        if T=='a': r['jelleg']=nev; r['nev']=''
+        else: r['nev']=nev
+        for k in ('kerulet','utca','hazszam','kozpont','szam','telepules'): r[k]=vals[k]
+        r['type']=tgt; r['forras']='latasmodell'; r['megj_lm']=megj; r['szam_bizonytalan']=''; r['kerulet_forras']='nyomat' if ker else ''
+        if megj.startswith('további:'): r['tovabbi_szam']=megj[9:]
+        st['atirt']+=1
+out=[r for r in R if not (r.get('szulo') in drop and r['forras']=='ocr')]+new
+out.sort(key=lambda r:r['id'])
+cols=parse4.COLS+['forras','megj_lm']
+w=csv.DictWriter(open(DST,'w',newline='',encoding='utf-8-sig'),cols,delimiter=';',extrasaction='ignore',restval=''); w.writeheader(); w.writerows(out)
+print(dict(st)); print(dict(ch)); print('eldobott OCR-altétel:',len(R)+len(new)-len(out),'sor:',len(out))
+json.dump(log,open('/home/claude/work/vis/changes.json','w'),ensure_ascii=False)
+E=[r for r in out if r['type'] in('fo','al')]; print('tetel',len(E),'teljes cim',sum(bool(r['kerulet'] and r['utca'] and r['hazszam']) for r in E),'forras',collections.Counter(r['forras'] for r in out))

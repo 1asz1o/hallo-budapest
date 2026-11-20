@@ -1,0 +1,762 @@
+{
+"|aagoston-utca": [
+"Ágoston utca",
+4,
+4
+],
+"|ady endre-utca": [
+"Ady Endre utca",
+5,
+5
+],
+"|anonymus-utca": [
+"Anonymus utca",
+3,
+3
+],
+"|antal-utca": [
+"Budai Nagy Antal utca",
+3,
+3
+],
+"|arpad-ut": [
+"Árpád út",
+33,
+35
+],
+"|arpad-utca": [
+"Árpád út",
+3,
+4
+],
+"|arpid-ut": [
+"Árpád út",
+6,
+6
+],
+"|attila-utca": [
+"Attila út",
+7,
+7
+],
+"|baross-utca": [
+"Baross utca",
+3,
+3
+],
+"|bebestyen-utca": [
+"Rumbach Sebestyén utca",
+4,
+5
+],
+"|beln-ut": [
+"Bartók Béla út",
+3,
+4
+],
+"|bocskay-utca": [
+"Bocskai utca",
+18,
+19
+],
+"|bomogyi bela-ut": [
+"Károly körút",
+3,
+3
+],
+"|budafoki-ut": [
+"Budafoki út",
+6,
+7
+],
+"|domonkos-utca": [
+"Abonyi utca",
+6,
+6
+],
+"|dozsa gyorgy-ut": [
+"Dózsa György utca",
+3,
+4
+],
+"|dozsa gyorgy-utca": [
+"Dózsa György utca",
+5,
+5
+],
+"|erzsebet-fasor": [
+"Szilágyi Erzsébet fasor",
+3,
+3
+],
+"|fo-utca": [
+"Fő utca",
+3,
+3
+],
+"|fulop-utca": [
+"Beck Ö. Fülöp utca",
+3,
+3
+],
+"|furst sandor-utca": [
+"Hollán Ernő utca",
+7,
+7
+],
+"|gabor-ut": [
+"Szarvas Gábor út",
+5,
+5
+],
+"|grof teleki pal-utca": [
+"Október 6. utca",
+5,
+7
+],
+"|imre-ter": [
+"Madách Imre tér",
+12,
+12
+],
+"|imre-ut": [
+"Madách Imre út",
+13,
+13
+],
+"|istvan-korut": [
+"Szent István körút",
+27,
+30
+],
+"|jozsef attila-utca": [
+"József Attila utca",
+5,
+6
+],
+"|jozsef-rakpart": [
+"Belgrád rakpart",
+3,
+3
+],
+"|jozset-rakpart": [
+"Belgrád rakpart",
+3,
+3
+],
+"|kemeny gusztav-utca": [
+"Kemény Gusztáv utca",
+3,
+3
+],
+"|kisfaludy-utca": [
+"Kisfaludy utca",
+6,
+6
+],
+"|kmety-utca": [
+"Székely Bertalan utca",
+4,
+4
+],
+"|lajos-ter": [
+"Kossuth Lajos tér",
+7,
+8
+],
+"|marx-utca": [
+"Mars utca",
+3,
+3
+],
+"|megyeri-ut": [
+"Megyeri út",
+3,
+4
+],
+"|miklos-ut": [
+"Bartók Béla út",
+3,
+3
+],
+"|mikszath-utca": [
+"Mikszáth utca",
+4,
+4
+],
+"|munkacsy mihaly-utca": [
+"Munkácsy Mihály utca",
+3,
+3
+],
+"|nagyatadi bzabo-utca": [
+"Kertész utca",
+3,
+3
+],
+"|neptun-utca": [
+"Neptun utca",
+4,
+4
+],
+"|ottokar-utca": [
+"Papnövelde utca",
+6,
+7
+],
+"|ovil kiraly-utca": [
+"Király utca",
+4,
+4
+],
+"|petofi-ter": [
+"Petőfi tér",
+3,
+3
+],
+"|rakos-ut": [
+"Rákos út",
+13,
+14
+],
+"|sebestyen-utca": [
+"Rumbach Sebestyén utca",
+4,
+5
+],
+"|somogyi bela-utca": [
+"Somogyi Béla utca",
+3,
+3
+],
+"|szent gellert-utca": [
+"Szent Gellért utca",
+3,
+3
+],
+"|sztalin-ut": [
+"Andrássy út",
+35,
+35
+],
+"|tancsics mihaly-utca": [
+"Táncsics Mihály utca",
+3,
+3
+],
+"|temesvari-utca": [
+"Temesvári utca",
+3,
+4
+],
+"|temeto-utca": [
+"Temető utca",
+3,
+3
+],
+"|terezia-ter": [
+"Horváth Mihály tér",
+3,
+3
+],
+"|torok floris-utca": [
+"Török Flóris utca",
+5,
+5
+],
+"|ujpest. vaci-ut": [
+"Váci út",
+5,
+5
+],
+"|ujpesti-rakpart": [
+"Újpesti rakpart",
+4,
+4
+],
+"|ulloi-ut": [
+"Üllői út",
+3,
+3
+],
+"|unnoi-ut": [
+"Üllői út",
+3,
+3
+],
+"|vaci-ut": [
+"Váci út",
+3,
+3
+],
+"|virag-utca": [
+"Virág utca",
+5,
+5
+],
+"|wallenberg-utca": [
+"Raoul Wallenberg utca",
+7,
+7
+],
+"|zsilinssky-ut": [
+"Bajcsy-Zsilinszky út",
+3,
+3
+],
+"|zsilinszky-ut": [
+"Bajcsy-Zsilinszky út",
+10,
+10
+],
+"I|xiii. pannonia-utca": [
+"Pannónia utca",
+4,
+4
+],
+"II|birobo-ut": [
+"Bimbó út",
+3,
+3
+],
+"IV|dimitrov-ter": [
+"Fővám tér",
+12,
+14
+],
+"IV|ferenc jossef-rakpart": [
+"Belgrád rakpart",
+3,
+3
+],
+"IV|ferenc jozsei-rakpart": [
+"Belgrád rakpart",
+5,
+5
+],
+"IV|ferenc jozset-rakpart": [
+"Belgrád rakpart",
+11,
+12
+],
+"IV|fereno jozsef-rakpart": [
+"Belgrád rakpart",
+3,
+3
+],
+"IV|ferenociek-ter": [
+"Ferenciek tere",
+5,
+5
+],
+"IV|koronalierceg-utca": [
+"Petőfi Sándor utca",
+3,
+3
+],
+"IV|maria valeris-utca": [
+"Apáczai Csere János utca",
+4,
+4
+],
+"IV|vaezi-utca": [
+"Váci utca",
+6,
+6
+],
+"IX|grot haller-utca": [
+"Haller utca",
+3,
+3
+],
+"IX|olloi-ut": [
+"Üllői út",
+4,
+4
+],
+"IX|soroksari-ut": [
+"Soroksári út",
+20,
+20
+],
+"IX|tolbachin-korut": [
+"Vámház körút",
+4,
+4
+],
+"IX|ulioi-ut": [
+"Üllői út",
+4,
+4
+],
+"IX|ulloj-ut": [
+"Üllői út",
+3,
+3
+],
+"IX|utloi-ut": [
+"Üllői út",
+4,
+4
+],
+"V|bsiget-utca": [
+"Pannónia utca",
+4,
+4
+],
+"V|bzemelynok-utca": [
+"Balassi Bálint utca",
+4,
+4
+],
+"V|bziget-utca": [
+"Pannónia utca",
+12,
+14
+],
+"V|csaky-utca": [
+"Hegedűs Gyula utca",
+7,
+7
+],
+"V|fiirdo-utca": [
+"Fürdő utca",
+20,
+26
+],
+"V|furst bsandor-utca": [
+"Hollán Ernő utca",
+3,
+3
+],
+"V|furst saudor-utca": [
+"Hollán Ernő utca",
+3,
+3
+],
+"V|guszev-utca": [
+"Sas utca",
+6,
+6
+],
+"V|honved-utca": [
+"Honvéd utca",
+4,
+4
+],
+"V|i. o-utca": [
+"Ó utca",
+9,
+9
+],
+"V|iapot-korut": [
+"Szent István körút",
+3,
+3
+],
+"V|jozsetf-ter": [
+"József nádor tér",
+3,
+3
+],
+"V|kress gesa-utca": [
+"Kresz Géza utca",
+3,
+3
+],
+"V|lapot-korut": [
+"Szent István körút",
+3,
+3
+],
+"V|lipol-korut": [
+"Szent István körút",
+5,
+5
+],
+"V|maris valeria-utca": [
+"Apáczai Csere János utca",
+3,
+4
+],
+"V|nador-utca": [
+"Nádor utca",
+3,
+3
+],
+"V|rudoli-rakpart": [
+"Széchenyi rakpart",
+4,
+4
+],
+"V|rudoltf-ter": [
+"Jászai Mari tér",
+5,
+5
+],
+"V|ssemelynok-utca": [
+"Balassi Bálint utca",
+4,
+4
+],
+"V|ssiget-utca": [
+"Pannónia utca",
+5,
+6
+],
+"V|szemelynok-utca": [
+"Balassi Bálint utca",
+4,
+4
+],
+"V|sziget-utca": [
+"Pannónia utca",
+4,
+4
+],
+"V|tiikor-utca": [
+"Tüköry utca",
+6,
+6
+],
+"V|ujpesti-rakpart": [
+"Újpesti rakpart",
+26,
+33
+],
+"V|vaoi-ut": [
+"Váci út",
+13,
+13
+],
+"VI|benosur-utca": [
+"Benczúr utca",
+4,
+4
+],
+"VI|grot ziohy jeno-utca": [
+"Zichy Jenő utca",
+4,
+5
+],
+"VI|horn fde-utca": [
+"Jókai utca",
+3,
+3
+],
+"VI|issbella-utca": [
+"Izabella utca",
+3,
+3
+],
+"VI|kmety-utca": [
+"Székely Bertalan utca",
+12,
+17
+],
+"VI|landon-utca": [
+"Paulay Ede utca",
+4,
+5
+],
+"VI|lenin-korut": [
+"Teréz körút",
+0,
+0
+],
+"VI|lisst fereno-ter": [
+"Liszt Ferenc tér",
+5,
+5
+],
+"VI|oktogun-ter": [
+"Oktogon",
+3,
+3
+],
+"VI|podmaniorky-utca": [
+"Podmaniczky utca",
+3,
+3
+],
+"VI|podmaniosky-utca": [
+"Podmaniczky utca",
+9,
+9
+],
+"VI|proteta-utca": [
+"Hegedű utca",
+5,
+5
+],
+"VI|rozsa ferenc-utca": [
+"Rózsa utca",
+3,
+3
+],
+"VI|sztalin-ut": [
+"Andrássy út",
+341,
+349
+],
+"VI|uj-utca": [
+"Zichy Jenő utca",
+13,
+13
+],
+"VI|vaci-ut": [
+"Váci út",
+3,
+3
+],
+"VI|vadi-ut": [
+"Váci út",
+4,
+4
+],
+"VI|vimos csaszar-ut": [
+"Bajcsy-Zsilinszky út",
+4,
+4
+],
+"VII|bomogyi beln-ut": [
+"Károly körút",
+4,
+4
+],
+"VII|hungaria-ut": [
+"Pálma utca",
+4,
+4
+],
+"VII|istvan-ter": [
+"Klauzál tér",
+3,
+3
+],
+"VII|kiraly-ut": [
+"Király utca",
+3,
+3
+],
+"VII|landler jeno-ut": [
+"István utca",
+17,
+23
+],
+"VII|landler jeno-utca": [
+"István utca",
+19,
+22
+],
+"VII|lenin-korut": [
+"Erzsébet körút",
+0,
+0
+],
+"VII|nagyatadi szabo-utca": [
+"Kertész utca",
+34,
+36
+],
+"VII|nefelejts-utca": [
+"Nefelejcs utca",
+5,
+5
+],
+"VII|netelejts-utca": [
+"Nefelejcs utca",
+3,
+3
+],
+"VII|rakoori-ut": [
+"Rákóczi út",
+9,
+9
+],
+"VII|somogyi bels-ut": [
+"Károly körút",
+4,
+4
+],
+"VII|vob-utca": [
+"Dob utca",
+3,
+3
+],
+"VIII|grof teleki laszlo-ter": [
+"Teleki László tér",
+5,
+6
+],
+"VIII|jozset-korut": [
+"József körút",
+4,
+4
+],
+"VIII|maria teresia-ter": [
+"Horváth Mihály tér",
+3,
+3
+],
+"VIII|raxocsi-ut": [
+"Rákóczi út",
+4,
+4
+],
+"VIII|ullol-ut": [
+"Üllői út",
+4,
+4
+],
+"XI|bartok bein-ut": [
+"Bartók Béla út",
+3,
+3
+],
+"XI|budafoki-ut": [
+"Budafoki út",
+68,
+72
+],
+"XI|irinyi janos-utca": [
+"Ányos utca",
+4,
+5
+],
+"XI|verpeleti-i-ut": [
+"Karinthy Frigyes út",
+3,
+3
+],
+"XIII|furst sandor-utca": [
+"Hollán Ernő utca",
+4,
+5
+],
+"XIII|gyongyosi-ut": [
+"Gyöngyösi utca",
+6,
+6
+],
+"XIII|vaci-ut": [
+"Váci út",
+8,
+8
+],
+"XIII|vvahrmann-utca": [
+"Victor Hugo utca",
+3,
+3
+],
+"XIV|mindszent-utca": [
+"Érmindszent utca",
+3,
+3
+],
+"XIV|vorosilov-utca": [
+"Stefánia út",
+3,
+3
+]
+}

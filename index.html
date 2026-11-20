@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halló, Budapest! – a főváros telefonelőfizetői térképen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+:root{
+  --night-bg:#0f1a2e; --night-panel:rgba(16,27,48,.92); --night-ink:#e6edf7; --night-muted:#8ea4c8; --night-line:#25385a;
+  --paper:#f6f3ec; --paper-panel:rgba(250,248,243,.96); --paper-ink:#3d362e; --paper-muted:#7d7468; --paper-line:#e2dccf;
+  --accent:#ffd27a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif;font-size:14px;overflow:hidden}
+body{background:var(--night-bg);color:var(--night-ink);transition:background .4s,color .4s}
+body.light{background:var(--paper);color:var(--paper-ink)}
+#map{position:absolute;inset:0}
+:root{--lw:300px;--rw:420px}
+.rsz{position:absolute;top:0;bottom:0;width:8px;z-index:9;cursor:col-resize;background:transparent}
+.rsz::after{content:'';position:absolute;top:50%;left:2px;width:4px;height:44px;margin-top:-22px;border-radius:3px;background:rgba(140,130,115,.45);opacity:0;transition:opacity .15s}
+.rsz:hover::after,.rsz.on::after{opacity:1}
+.rsz:hover,.rsz.on{background:rgba(140,130,115,.12)}
+#lrsz{left:calc(var(--lw) - 4px)} #rrsz{right:calc(var(--rw) - 4px);display:none}
+/* oldalsáv */
+#side{position:absolute;top:0;left:0;bottom:0;width:var(--lw);z-index:5;display:flex;flex-direction:column;
+  background:var(--night-panel);border-right:1px solid var(--night-line);backdrop-filter:blur(6px);transition:background .4s}
+body.light #side{background:var(--paper-panel);border-right-color:var(--paper-line)}
+.brand{padding:18px 18px 10px}
+.brand h1{font-family:'Playfair Display',serif;font-weight:600;font-size:26px;margin:0;letter-spacing:.2px}
+.brand h1 em{color:var(--accent);font-style:italic}
+body.light .brand h1 em{color:#c0703f}
+.brand p{margin:4px 0 0;color:var(--night-muted);font-size:12.5px;line-height:1.4}
+body.light .brand p{color:var(--paper-muted)}
+#evsel{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#evsel button{font:500 11.5px Inter,sans-serif;padding:3px 8px;border-radius:12px;border:1px solid var(--night-line);background:transparent;color:var(--night-muted);cursor:pointer}
+#evsel button.on{background:var(--accent);border-color:var(--accent);color:#1b2a44;font-weight:600}
+#evsel button.fix{opacity:.45;cursor:default}
+body.light #evsel button{border-color:var(--paper-line);color:var(--paper-muted)}body.light #evsel button.on{background:#c0703f;border-color:#c0703f;color:#fff}
+#aktiv{margin-top:8px;padding:5px 9px;border-left:3px solid var(--accent);background:rgba(255,210,122,.10);color:#ffe2a6;font-size:11.5px;line-height:1.4;border-radius:0 6px 6px 0}
+#aktiv:empty{display:none}#aktiv .k{opacity:.7;text-transform:uppercase;letter-spacing:.06em;font-size:10px;display:block}
+body.light #aktiv{border-left-color:#c0703f;background:#f6e7d6;color:#7a3d0a}
+nav{display:flex;flex-direction:column;gap:4px;padding:6px 10px 10px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:inherit;text-decoration:none;font-weight:500;border:1px solid transparent}
+nav a .ico{width:26px;height:26px;border-radius:7px;flex:none;display:grid;place-items:center;font-size:14px}
+nav a small{display:block;font-weight:400;font-size:11.5px;opacity:.7}
+nav a:hover{background:rgba(255,255,255,.06)}
+body.light nav a:hover{background:rgba(0,0,0,.04)}
+nav a.on{border-color:var(--night-line);background:rgba(255,210,122,.08)}
+body.light nav a.on{border-color:var(--paper-line);background:rgba(192,112,63,.07)}
+.ico.n{background:#16294a;color:#ffd27a}.ico.i{background:#f4ab8c;color:#5a2f1d}.ico.t{background:#e9dcc3;color:#5b4630}.ico.m{background:#cfe2ec;color:#2b4a5c}.ico.h{background:#c6c4e2;color:#2f2a5c}.ico.f{background:#dfe8d2;color:#3d5230}.ico.c{background:#f6d7b8;color:#7a3d0a}.ico.v{background:#d7ead9;color:#245c33}.ico.k{background:#e5dcef;color:#4a2f6b}
+#net{position:absolute;inset:0 var(--rw) 0 var(--lw);z-index:4;display:none;background:#fbfaf6}
+#net svg{width:100%;height:100%;cursor:grab;touch-action:none;display:block}#net svg.drag{cursor:grabbing}
+#net .lbl{font:10px Inter,system-ui,sans-serif;fill:#3a3a3a;pointer-events:none;paint-order:stroke;stroke:#fbfaf6;stroke-width:3px}
+#net .e{stroke:#b9c6d4}#net .dim{opacity:.12}#net .hl{stroke:#d95f02!important;stroke-width:2.2px!important}
+#netinfo{position:absolute;left:14px;top:12px;max-width:360px;background:rgba(255,255,255,.95);border:1px solid var(--paper-line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45;display:none;z-index:6}
+#nethelp{position:absolute;left:14px;bottom:12px;font-size:11.5px;color:var(--paper-muted);background:rgba(251,250,246,.9);padding:4px 8px;border-radius:6px;z-index:6}
+@media (max-width:900px){#net{inset:46vh 0 0 0}}
+#page .src{border:1px solid var(--paper-line);border-radius:10px;padding:16px 18px;margin:16px 0;background:#fff}
+#page .src h3{margin:0 0 4px;font-size:17px}#page .src .meta{font-size:12.5px;color:var(--paper-muted);margin-bottom:8px}
+#page .src dl{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;margin:8px 0 0;font-size:14px}#page .src dt{color:var(--paper-muted)}#page .src dd{margin:0}
+#page .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;margin-right:4px;background:#eef1e6;color:#3d5230}#page .tag.p{background:#f5e6df;color:#7a3d22}
+#page table.ev{border-collapse:collapse;font-size:13.5px;width:100%}#page table.ev td,#page table.ev th{border-bottom:1px solid var(--paper-line);padding:4px 6px;text-align:left}
+nav{flex:none;overflow:auto;max-height:var(--navh,42vh)}
+#nsplit{flex:none;height:9px;cursor:row-resize;position:relative;margin:0 10px}
+#nsplit::before{content:'';position:absolute;left:50%;top:3px;width:42px;height:3px;margin-left:-21px;border-radius:2px;background:var(--night-line)}
+#nsplit:hover::before{background:var(--accent)}
+#nsplit button{position:absolute;right:0;top:-4px;font:11px Inter,sans-serif;padding:0 5px;border:none;background:transparent;color:var(--night-muted);cursor:pointer}
+body.light #nsplit::before{background:var(--paper-line)}
+body.nkomp nav a small{display:none}body.nkomp nav a{padding:5px 10px}body.nkomp nav a .ico{width:20px;height:20px;font-size:12px}
+#ctrl{min-height:60px}
+.credit{flex:none;max-height:20vh;overflow:auto}
+.racs{display:flex;gap:4px}.racs button{flex:1;font:500 12px Inter,sans-serif;padding:4px 0;border-radius:7px;border:1px solid var(--night-line);background:transparent;color:inherit;cursor:pointer}.racs button.on{background:var(--accent);border-color:var(--accent);color:#1b2a44;font-weight:600}body.light .racs button{border-color:var(--paper-line)}body.light .racs button.on{background:#c0703f;border-color:#c0703f;color:#fff}
+.ujb{margin:8px 0 10px}.ujb summary{cursor:pointer;margin-bottom:4px}.ujb table.vt td,.ujb table.vt th{font-size:11.5px;padding:2px 4px}
+#nyelv{display:flex;gap:2px;margin:4px 0 2px}#nyelv a{font:600 10.5px Inter,sans-serif;letter-spacing:.04em;padding:2px 5px;border-radius:5px;color:var(--night-muted);text-decoration:none}#nyelv a.on{background:var(--accent);color:#1b2a44}body.light #nyelv a{color:var(--paper-muted)}body.light #nyelv a.on{background:#c0703f;color:#fff}.brand{position:relative}
+#ctrl{flex:1;overflow:auto;padding:4px 16px 16px;border-top:1px solid var(--night-line)}
+body.light #ctrl{border-top-color:var(--paper-line)}
+.sect{margin-top:14px}
+.sect h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px;color:var(--night-muted);font-weight:600}
+body.light .sect h3{color:var(--paper-muted)}
+input[type=search],input[type=text]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--night-line);background:rgba(255,255,255,.05);color:inherit;font:inherit}
+body.light input[type=search],body.light input[type=text]{border-color:var(--paper-line);background:#fff}
+#hits{margin-top:6px;max-height:220px;overflow:auto}
+#hits div{padding:6px 8px;border-radius:6px;cursor:pointer;line-height:1.3}
+#hits div:hover{background:rgba(255,255,255,.07)}
+#hits div small{display:block;color:var(--night-muted)}
+.chk{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;user-select:none}
+.chk input{accent-color:#ffd27a}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 6px currentColor}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;box-shadow:1px 1px 0 rgba(0,0,0,.15)}
+.muted{color:var(--night-muted);font-size:12px;line-height:1.45}
+body.light .muted{color:var(--paper-muted)}
+.n{font-variant-numeric:tabular-nums}
+/* jobb oldali eredménypanel */
+#res{position:absolute;top:0;right:0;bottom:0;width:var(--rw);z-index:5;overflow:auto;padding:22px 24px 40px;
+  background:var(--paper-panel);border-left:1px solid var(--paper-line);display:none;color:var(--paper-ink)}
+#res h2{font-family:'Playfair Display',serif;font-size:22px;margin:0 0 6px}
+#res h4{margin:22px 0 6px;font-size:13.5px}
+#res p,#res li{line-height:1.55;font-size:13.2px}
+#res img{width:100%;border-radius:8px;border:1px solid var(--paper-line);margin:8px 0;cursor:zoom-in;background:#fff}
+#cellinfo{background:#fff;border:1px solid var(--paper-line);border-radius:10px;padding:12px 14px;margin:12px 0;display:none}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}
+.bar i{display:block;height:8px;border-radius:4px;background:#8fbcef}
+#win{position:absolute;top:14px;right:56px;width:380px;max-height:calc(100% - 28px);z-index:6;display:none;flex-direction:column;
+  background:rgba(13,22,40,.96);border:1px solid #25385a;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);color:#e6edf7}
+#win header{padding:14px 16px 10px;border-bottom:1px solid #25385a;position:relative}
+#win header h3{margin:0;font-family:'Playfair Display',serif;font-size:19px}
+#win header .x{position:absolute;right:10px;top:8px;background:none;border:0;color:#8ea4c8;font-size:20px;cursor:pointer}
+#win .body{overflow:auto;padding:10px 16px 16px}
+#win .row{display:flex;gap:9px;padding:6px 0;border-bottom:1px solid rgba(37,56,90,.6);cursor:pointer;line-height:1.3}
+#win .row:hover{background:rgba(255,255,255,.04)}
+#win .row small{display:block;color:#8ea4c8;font-size:11.5px}
+#win .stack{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px}
+#win h4{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8ea4c8;margin:14px 0 4px}
+body.light #win{background:rgba(255,255,255,.98);border-color:var(--paper-line);color:var(--paper-ink)}
+body.light #win header{border-bottom-color:var(--paper-line)}
+body.light #win .row{border-bottom-color:var(--paper-line)}
+body.light #win .row small,body.light #win h4{color:var(--paper-muted)}
+/* szöveges oldal */
+#page{position:absolute;inset:0 0 0 var(--lw);z-index:4;overflow:auto;display:none;background:var(--paper);color:var(--paper-ink)}
+#page .in{max-width:760px;margin:0 auto;padding:40px 32px 80px}
+#page h2{font-family:'Playfair Display',serif;font-size:28px;margin:0 0 10px}
+#page h3{margin:28px 0 8px}
+#page p,#page li{line-height:1.6}
+/* felugró */
+.maplibregl-popup-content{font-family:Inter,sans-serif;border-radius:10px;padding:12px 14px;max-width:300px;background:#101b30;color:#e6edf7;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.maplibregl-popup-tip{border-top-color:#101b30!important;border-bottom-color:#101b30!important}
+.maplibregl-popup-close-button{color:#8ea4c8;font-size:16px}
+body.light .maplibregl-popup-content{background:#fff;color:#3d362e}
+body.light .maplibregl-popup-tip{border-top-color:#fff!important;border-bottom-color:#fff!important}
+.jvinfo{margin:10px 0 16px;padding:10px 14px;border-left:3px solid #c0703f;background:#fbf3e8;border-radius:4px;font-size:13.5px;line-height:1.5}.jvinfo b{color:#7a3d12}
+/* 112: nyelvi ellenőrzés és közösségi javítás */
+.pp .nyj{margin-top:6px;padding:5px 7px;border-radius:5px;background:#fff4e0;color:#6b3d00;font-size:11.5px;line-height:1.35}
+.pp .nyj.g{background:#ffe7e0;color:#7a1d00}.pp .nyj b{font-size:11.5px}.pp .nyj s{opacity:.6}
+.pp .jvbtn{margin-top:6px;font:500 11.5px Inter,sans-serif;padding:3px 9px;border-radius:12px;border:1px solid #c9b48a;background:#fffaf0;color:#7a4b12;cursor:pointer}
+.jvform{margin-top:6px;font-size:12px}.jvform select,.jvform textarea,.jvform input{width:100%;box-sizing:border-box;font:12px Inter,sans-serif;margin-top:3px;padding:4px;border:1px solid #ccc;border-radius:4px}
+.jvform .row{display:flex;gap:6px;margin-top:5px}.jvform button{font:600 11.5px Inter,sans-serif;padding:4px 10px;border-radius:12px;border:0;background:#c0703f;color:#fff;cursor:pointer}
+.jvform .m{opacity:.7;font-size:11px;margin-top:4px}
+#jvadmin{display:none;margin:6px 16px 0;font:600 11.5px Inter,sans-serif;padding:5px 10px;border-radius:12px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+body.jv-owner #jvadmin{display:inline-block}
+.jvlist table{width:100%;border-collapse:collapse;font-size:12.5px}.jvlist td,.jvlist th{border-bottom:1px solid #e3dccf;padding:6px 5px;vertical-align:top;text-align:left}
+.jvlist .ok{background:#2f7d4a;color:#fff;border:0;border-radius:10px;padding:3px 9px;cursor:pointer;margin-right:4px}.jvlist .no{background:#9b2c1f;color:#fff;border:0;border-radius:10px;padding:3px 9px;cursor:pointer}
+.pp b{font-size:14px}.pp div{margin-top:3px;font-size:12.5px;line-height:1.4}.pp .k{opacity:.65}
+.lm{font-size:11px;color:#cfe0ff;white-space:nowrap;pointer-events:none;text-shadow:0 0 4px #0f1a2e,0 0 6px #0f1a2e;display:flex;align-items:center;gap:4px}
+.lm:before{content:'✦';color:#ffe7a8;font-size:10px;text-shadow:0 0 6px #ffd27a}
+body.light .lm{color:#5b4e40;text-shadow:0 0 3px #f6f3ec,0 0 3px #f6f3ec}body.light .lm:before{color:#c0703f;text-shadow:none}
+.credit{padding:10px 16px;border-top:1px solid var(--night-line);font-size:11px;line-height:1.45;color:var(--night-muted)}
+body.light .credit{border-top-color:var(--paper-line);color:var(--paper-muted)}
+.credit a{color:inherit}
+.klab{font-size:12px;font-weight:600;letter-spacing:.05em;color:#8ea4c8;text-shadow:0 0 4px #0f1a2e;pointer-events:none}
+body.light .lm{font-size:11px;color:#cfe0ff;white-space:nowrap;pointer-events:none;text-shadow:0 0 4px #0f1a2e,0 0 6px #0f1a2e;display:flex;align-items:center;gap:4px}
+.lm:before{content:'✦';color:#ffe7a8;font-size:10px;text-shadow:0 0 6px #ffd27a}
+body.light .lm{color:#5b4e40;text-shadow:0 0 3px #f6f3ec,0 0 3px #f6f3ec}body.light .lm:before{color:#c0703f;text-shadow:none}
+.credit{padding:10px 16px;border-top:1px solid var(--night-line);font-size:11px;line-height:1.45;color:var(--night-muted)}
+body.light .credit{border-top-color:var(--paper-line);color:var(--paper-muted)}
+.credit a{color:inherit}
+.klab{color:#6b6155;text-shadow:0 0 3px #f6f3ec,0 0 3px #f6f3ec}
+#count{position:absolute;left:calc(var(--lw) + 16px);bottom:14px;z-index:5;font-size:12px;color:var(--night-muted);background:var(--night-panel);padding:6px 10px;border-radius:8px}
+body.light #count{background:var(--paper-panel);color:var(--paper-muted)}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;display:none;place-items:center;cursor:zoom-out}
+#zoom img{max-width:94vw;max-height:94vh;border-radius:8px;background:#fff}
+#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:3;color:var(--night-muted)}
+.rng{width:100%}
+.layerrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--paper-line)}
+.layerrow small{display:block;color:var(--paper-muted)}
+button.b{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--paper-line);background:#fff;cursor:pointer}
+table.vt{border-collapse:collapse;font-size:12.5px;width:100%;margin:6px 0}table.vt td,table.vt th{border-bottom:1px solid var(--paper-line);padding:3px 5px;text-align:right}table.vt td:first-child,table.vt th:first-child{text-align:left}
+.evbadge{font:500 11px Inter,sans-serif;background:#efe8da;color:#6b5e4b;border-radius:10px;padding:2px 8px;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.docbox{background:#fff;border:1px solid var(--paper-line);border-radius:10px;padding:10px 16px;margin:14px 0}.docbox ul{margin:6px 0 0 0;padding-left:18px}.docbox li{margin:4px 0}
+#mleg{position:absolute;left:calc(var(--lw) + 16px);bottom:14px;z-index:5;display:none;max-width:290px;background:rgba(251,250,246,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:var(--paper-ink);border:1px solid rgba(0,0,0,.06);border-radius:10px;padding:8px 11px;font-size:12px}
+body:not(.light) #mleg{background:rgba(15,26,46,.45);color:#d6dfec;border-color:rgba(255,255,255,.08)}
+body:not(.light) #mleg .muted{color:#9fb0c8}
+#mleg{cursor:grab;touch-action:none}#mleg.huz{cursor:grabbing;opacity:.92}#mleg .mlt,#mleg [data-mt]{cursor:pointer}
+#map .maplibregl-ctrl-bottom-right{z-index:6}
+#mleg .mbar{display:flex;align-items:center;justify-content:space-between;margin:-4px -6px 4px;height:14px;cursor:move;user-select:none;touch-action:none}
+#mleg .mbar .grip{flex:1;height:4px;margin:0 6px;border-radius:2px;background:currentColor;opacity:.18}
+#mleg .mbar button{all:unset;cursor:pointer;width:16px;height:14px;line-height:12px;text-align:center;font-size:13px;opacity:.6}
+#mleg .mbar button:hover{opacity:1}
+#mleg.min>*:not(.mbar){display:none}
+#mleg.min{padding:5px 8px}#mleg.min .mbar{margin:0;height:16px}#mleg.min .mbar .grip{display:none}#mleg.min .mbar::before{content:'Jelmagyarázat';font-size:11px;opacity:.8;margin-right:8px}
+#mleg b{display:block;margin-bottom:3px;font-size:12.5px}#mleg .chk{padding:1px 0;cursor:default}#mleg .muted{font-size:11px}
+@media (max-width:900px){#mleg{left:8px;bottom:8px}}
+#ai{position:absolute;left:calc(var(--lw) + 16px);bottom:14px;width:440px;max-height:62vh;z-index:8;display:none;flex-direction:column;background:rgba(255,255,255,.985);color:#3d362e;border:1px solid #e2dccf;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:13px}
+#ai header{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #e2dccf}#ai header .muted{flex:1;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ai .x{border:0;background:none;font-size:18px;cursor:pointer;color:#7d7468}
+#aibody{overflow:auto;padding:8px 12px;flex:1}#aibody p{margin:.4em 0;line-height:1.5}#aibody ul{margin:.3em 0 .3em 1.1em;padding:0}#aibody li{margin:.2em 0;line-height:1.45}
+.aiq{margin:8px 0 4px;padding:6px 9px;background:#f3efe6;border-radius:8px;font-size:12.5px;color:#5b4e40}
+#aiforr{padding:4px 12px;font-size:11px}#aifoot{padding:4px 12px 9px;font-size:10.5px;line-height:1.4}#aifoot a{color:inherit}
+#aiform{display:flex;gap:6px;padding:6px 12px}#aiq{flex:1;padding:7px 9px;border:1px solid #e2dccf;border-radius:8px;font:inherit}
+.aibtn{margin:8px 0 2px;border-color:#c9b48a!important;background:#fffaf0!important;color:#7a4b12}
+body:not(.ai-on) .aibtn,body:not(.ai-on) #aiask{display:none}
+#aiask{padding:8px 16px}
+@media (max-width:900px){#ai{left:8px;right:8px;width:auto}}
+@media (max-width:900px){.rsz{display:none!important}#side{width:100%;height:auto;bottom:auto;max-height:46vh}#res{width:100%;top:46vh}#page{inset:46vh 0 0 0}#count{left:10px}}
+
+/* jobb panel összecsukása: csak a cím marad, térképcímként (099) */
+#rminb{position:sticky;top:0;float:right;margin:-14px -14px 0 8px;z-index:2;font:600 13px Inter,sans-serif;width:26px;height:26px;border-radius:7px;border:1px solid var(--paper-line);background:rgba(255,255,255,.85);color:var(--paper-muted);cursor:pointer;line-height:1}
+#rminb:hover{color:var(--paper-ink);border-color:var(--paper-muted)}
+body.rmin{--rw:0px}
+body.rmin #res{top:14px;right:14px;bottom:auto;width:auto;max-width:min(520px,45vw);padding:10px 14px 10px 18px;border-radius:10px;overflow:hidden;
+  background:rgba(251,250,246,.86);backdrop-filter:blur(4px);box-shadow:0 2px 12px rgba(0,0,0,.18);border:1px solid var(--paper-line)}
+body.rmin #res>*:not(h2:first-of-type):not(#rminb){display:none!important}
+body.rmin #res h2:first-of-type{margin:0;font-size:22px;display:flex;align-items:center;justify-content:space-between}
+body.rmin #rminb{margin:0 0 0 12px;position:static}
+body.rmin #rrsz{display:none!important}
+body.rmin .maplibregl-ctrl-top-right{top:72px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="loading">Adatok betöltése…</div>
+<aside id="side">
+  <div class="brand">
+    <h1>Halló, <em>Budapest!</em></h1>
+    <div id="nyelv" data-nyelvalap=""><a href="#" data-l="hu" class="on nyl">HU</a><a href="#" data-l="en" class="nyl">EN</a><a href="#" data-l="fr" class="nyl">FR</a><a href="#" data-l="de" class="nyl">DE</a></div>
+    <p>Budapesti telefonkönyvek 1906–1950</p>
+    <div id="aktiv"></div>
+    <div id="evsel" aria-label="Idősík"></div>
+  </div>
+  <nav>
+    <a href="#varos" data-v="varos"><span class="ico n">✦</span><span>„Éjszakai város”<small>vizualizáció · böngésző és keresés</small></span></a>
+    <a href="#ipartopografia" data-v="ipartopografia"><span class="ico i">▦</span><span>Ipartopográfia<small>övezettípusok, kutatási eredmények</small></span></a>
+    <a href="#haztulajdon" data-v="haztulajdon"><span class="ico h">⌂</span><span>Háztulajdon 1933<small>tulajdonosok, bérjövedelem, lakók, tőkeáramlás</small></span></a>
+    <a href="#cegek" data-v="cegek"><span class="ico c">⬡</span><span>Céghálók 1925–1935<small>cégek, cégjegyzők, kisvállalkozások</small></span></a>
+    <a href="#valtozasok" data-v="valtozasok"><span class="ico v">⇄</span><span>Változások<small>idősíkok összevetése (1906 · 1929 · …)</small></span></a>
+    <a href="#technika" data-v="technika"><span class="ico k">☎</span><span>Technikatörténet<small>hívószámok, központok, automatizálás</small></span></a>
+    <a href="#torteneti-terkepek" data-v="torteneti-terkepek"><span class="ico t">❦</span><span>Történeti térképek<small>alátétek cseréje, összevetés</small></span></a>
+    <a href="#forrasok" data-v="forrasok"><span class="ico f">❧</span><span>Feldolgozott források<small>kötetek, levéltári anyag, feldolgozás</small></span></a>
+    <a href="#modszer" data-v="modszer"><span class="ico m">ⓘ</span><span>Módszer és licenc<small>feldolgozás, adatvédelem, hivatkozás</small></span></a>
+  </nav>
+  <div id="nsplit" title="Húzással állítható a menü és a vezérlők aránya · dupla kattintás: alapállapot"><button id="nkomp" title="Tömör menü (alcímek nélkül)">▴</button></div>
+  <div id="ctrl"></div>
+  <button id="jvadmin" title="Csak a szerző látja; a látogatók a tételek felugró ablakában a „Hibát látok” gombot látják">Szerzői felület: beküldött javítások</button>
+  <div class="credit">© 2026 Ferenczi László · adatok és szövegek: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a><br><span id="kontakt">Ferenczi László, PhD · Univerzita Karlova, Filozofická fakulta, Ústav pro archeologii (Prága)<br>PRIMUS/24/SSH/012 · Laszlo.Ferenczi@ff.cuni.cz<br>ORCID: <a href="https://orcid.org/0009-0000-0341-1997" target="_blank" rel="noopener">0009-0000-0341-1997</a></span></div>
+</aside>
+<div id="res"></div>
+<div class="rsz" id="lrsz" title="Húzd a bal oldali panel szélességének állításához (dupla kattintás: alapméret)"></div>
+<div class="rsz" id="rrsz" title="Húzd a jobb oldali panel szélességének állításához (dupla kattintás: alapméret)"></div>
+<script>
+/* --- oldalpanelek szélességének állítása húzással (értékek a böngészőben megjegyezve) --- */
+(function(){
+  const R=document.documentElement.style, ALAP={lw:300,rw:420}, LIM={lw:[220,620],rw:[280,Math.max(420,innerWidth*.6)]};
+  try{ const s=JSON.parse(localStorage.getItem('hb-panel')||'{}'); for(const k in s) R.setProperty('--'+k,s[k]+'px'); }catch(e){}
+  let rt=null; const ujra=()=>{ if(rt) return; rt=requestAnimationFrame(()=>{ rt=null; try{ map.resize(); }catch(e){} }); };
+  const ment=()=>{ try{ localStorage.setItem('hb-panel',JSON.stringify({lw:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--lw')),rw:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rw'))})); }catch(e){} };
+  const huz=(el,k,f)=>{
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on'); document.body.style.userSelect='none';
+      const mv=ev=>{ const [a,b]=LIM[k]; R.setProperty('--'+k,Math.round(Math.min(b,Math.max(a,f(ev))))+'px'); ujra(); };
+      const up=()=>{ el.classList.remove('on'); document.body.style.userSelect=''; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); ment(); ujra(); };
+      el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); });
+    el.addEventListener('dblclick',()=>{ R.setProperty('--'+k,ALAP[k]+'px'); ment(); ujra(); });
+  };
+  huz(document.getElementById('lrsz'),'lw',e=>e.clientX);
+  huz(document.getElementById('rrsz'),'rw',e=>innerWidth-e.clientX);
+})();
+/* --- jelmagyarázat: húzható és kis méretre csukható (állapota a böngészőben megjegyezve) --- */
+window.addEventListener('DOMContentLoaded',function(){
+  const L=document.getElementById('mleg'); if(!L) return;
+  let st={}; try{ st=JSON.parse(localStorage.getItem('hb-mleg')||'{}'); }catch(e){}
+  const ment=()=>{ try{ localStorage.setItem('hb-mleg',JSON.stringify(st)); }catch(e){} };
+  const alkalmaz=()=>{ L.style.transform=st.dx||st.dy?`translate(${st.dx||0}px,${st.dy||0}px)`:''; L.classList.toggle('min',!!st.min); const b=L.querySelector('.mbar button'); if(b){ b.textContent=st.min?'+':'–'; b.title=st.min?'Kinyitás':'Összecsukás'; } };
+  const dekor=()=>{ if(L.querySelector('.mbar')) return;
+    const bar=document.createElement('div'); bar.className='mbar'; bar.title='A jelmagyarázat bárhol megfogva húzható; dupla kattintás ide: vissza az alaphelyre'; bar.innerHTML='<span class="grip"></span><button type="button"></button>';
+    L.prepend(bar);
+    bar.querySelector('button').onclick=e=>{ e.stopPropagation(); st.min=!st.min; ment(); alkalmaz(); };
+    // a panel bárhol megfogható és a térkép fölött szabadon mozgatható; 4 px alatti mozdulat kattintásnak számít (a tételek ki-/bekapcsolása megmarad)
+    L.addEventListener('pointerdown',e=>{ if(e.button!==0||e.target.closest('button,input,select,a,textarea')) return;
+      const sx=e.clientX, sy=e.clientY, x0=sx-(st.dx||0), y0=sy-(st.dy||0); let huz=false;
+      const mv=ev=>{ if(!huz&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<4) return;
+        if(!huz){ huz=true; L.setPointerCapture(e.pointerId); L.classList.add('huz'); document.body.style.userSelect='none'; }
+        const r=L.getBoundingClientRect(), W=innerWidth, H=innerHeight;
+        st.dx=ev.clientX-x0; st.dy=ev.clientY-y0; alkalmaz();
+        const r2=L.getBoundingClientRect();   // a képernyőn belül tartjuk
+        if(r2.left<0) st.dx-=r2.left; if(r2.top<0) st.dy-=r2.top; if(r2.right>W) st.dx-=r2.right-W; if(r2.bottom>H) st.dy-=r2.bottom-H; alkalmaz(); };
+      const up=ev=>{ L.removeEventListener('pointermove',mv); L.removeEventListener('pointerup',up); L.removeEventListener('pointercancel',up);
+        document.body.style.userSelect=''; L.classList.remove('huz');
+        if(huz){ ment(); const elnyel=c=>{ c.stopPropagation(); c.preventDefault(); }; L.addEventListener('click',elnyel,{capture:true,once:true}); setTimeout(()=>L.removeEventListener('click',elnyel,{capture:true}),50); } };
+      L.addEventListener('pointermove',mv); L.addEventListener('pointerup',up); L.addEventListener('pointercancel',up); });
+    bar.ondblclick=()=>{ st.dx=0; st.dy=0; ment(); alkalmaz(); };
+    alkalmaz(); };
+  new MutationObserver(dekor).observe(L,{childList:true}); dekor();
+});
+function rszUpd(){ const r=document.getElementById('res'), h=document.getElementById('rrsz'); if(h) h.style.display=(r&&r.style.display!=='none'&&r.style.display!=='')?'block':'none'; }
+</script>
+<div id="page"></div>
+<div id="net"><div id="netinfo"></div><div id="nethelp">Húzd a csomópontokat · görgetés: nagyítás · háttér húzása: mozgatás · kattintás: kapcsolatok</div></div>
+<div id="count"></div>
+<div id="mleg"></div>
+<div id="win"><header><h3 id="wt"></h3><div class="muted" id="ws"></div><button class="x" id="wx" aria-label="Bezárás">×</button></header><div class="body" id="wb"></div></div>
+<div id="zoom"><img alt=""></div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script>
+"use strict";
+/* ---------- beállítások ---------- */
+// Történeti alátétek: ide kerülhetnek a saját georeferált (QGIS „XYZ csempék előállítása”) vagy engedéllyel használt csempeszolgáltatások.
+// A relatív útvonal (pl. "tiles/1937/{z}/{x}/{y}.png") a GitHub Pages-tárhelyen is működik.
+const TORTENETI_TERKEPEK = [
+  {id:'osm', nev:'OpenStreetMap – mai állapot (összevetéshez)', ev:'2026', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr:'© OpenStreetMap-közreműködők (ODbL)', aktiv:true},
+  {id:'sajat1937', nev:'Saját georeferált lap – 1937 (helyőrző)', ev:'1937', url:'tiles/1937/{z}/{x}/{y}.png', attr:'Forrás és engedély megadandó', aktiv:false},
+  {id:'bfl', nev:'BFL térképtár – kiválasztott lapok (engedélyezés után)', ev:'1908–1950', url:'', attr:'Budapest Főváros Levéltára – felhasználási engedély szükséges', aktiv:false}
+];
+const MAKRO = [
+  {nev:'Pénzügy, jog, irodák', szin:'#ffd27a', ag:[0,4,6]},
+  {nev:'Kereskedelem, ruházat, szolgáltatás', szin:'#7ee0c3', ag:[2,14,15,16]},
+  {nev:'Ipar (gép, vegyi, fa, építő, nyomda, villamos)', szin:'#ff8f6b', ag:[1,7,8,10,12,18]},
+  {nev:'Élelmiszer és vendéglátás', szin:'#c3e88d', ag:[5,9]},
+  {nev:'Egészségügy', szin:'#f5a3d0', ag:[3]},
+  {nev:'Közlekedés, mezőgazdaság, energia', szin:'#8ab4ff', ag:[11,17]},
+  {nev:'Oktatás, kultúra, egyház', szin:'#c792ea', ag:[13]},
+  {nev:'Magánzók, besorolatlan', szin:'#d8dee9', ag:[19,20]},
+  {nev:'Szaknévsorban nem szereplő előfizetők (főként lakások)', szin:'#5f7aa8', ag:[-1]}
+];
+const TIPORD=[1,0,5,3,2,4];   // a 6 övezettípus a dendrogram levélsorrendjében (mag → periféria): 2, 1 | 6, 4, 3, 5
+const TIPUS = [
+  {nev:'Belső kereskedelmi–kisipari mag', szin:'#00c8e1'},
+  {nev:'Pénzügyi–irodai és budai lakóövezet', szin:'#466abf'},
+  {nev:'Közlekedési–faipari periféria', szin:'#eb9247'},
+  {nev:'Építőanyag–vegyipari periféria', szin:'#8e8300'},
+  {nev:'Jármű- és gépipari periféria', szin:'#ab413e'},
+  {nev:'Fatelepek, építőanyag-ipar', szin:'#83ca71'}
+];
+const LANDMARK = [['Országház',19.0457,47.5071],['Lánchíd',19.0437,47.4991],['Királyi palota',19.0396,47.4962],['Bazilika',19.0539,47.5009],['Nyugati pu.',19.0567,47.5104],['Keleti pu.',19.0839,47.5005],['Déli pu.',19.0244,47.5003],['Hősök tere',19.0778,47.5150],['Gellért-hegy',19.0469,47.4869],['Margitsziget',19.0490,47.5265],['Nemzeti Múzeum',19.0621,47.4910],['Operaház',19.0583,47.5025],['Vásárcsarnok',19.0583,47.4870],['Városliget',19.0820,47.5170]];
+const BFL_LAPOK = [
+  {jelzet:'BFL XV.16.e.252/3c', cim:'Dunapart beosztás – a budapesti Duna-szakasz áttekintő térképe, 1:2500', ev:'1886', url:'https://maps.hungaricana.hu/hu/BFLTerkeptar/3435'},
+  {jelzet:'Budapest térképeinek katalógusa 3075', cim:'Plan von Buda-pest – Budapest belterületének várostérképe (Köhe F.), ~1:12 000', ev:'1881', url:'https://maps.hungaricana.hu/hu/BFLTerkeptar/3167'},
+  {jelzet:'Budapest térképeinek katalógusa 3042', cim:'A budai és pilisi hegyek turistatérképe (Stoits Gy.)', ev:'1930-as évek', url:'https://maps.hungaricana.hu/hu/BFLTerkeptar/3132'}
+];
+const EGYEB_LAPOK = [
+  {jelzet:'Stanford, druid sy238bp4796 (közkincs)', cim:'Plan of Budapest, capital of Hungary – színes várostérkép (georeferálás folyamatban)', ev:'1931', url:'https://purl.stanford.edu/sy238bp4796'},
+  {jelzet:'Stanford, druid jn489sv4952 (közkincs)', cim:'Plan of Budapest : Capitol of Hungary – egyszínű kiadás', ev:'1932', url:'https://purl.stanford.edu/jn489sv4952'},
+  {jelzet:'HTI G I h 100/1', cim:'Budapest belterülete (M. kir. Állami Térképészet)', ev:'1930', url:'https://maps.hungaricana.hu/hu/HTITerkeptar/34801'}
+];
+const KER_CIMKE = {I:[19.020,47.488],II:[19.022,47.518],III:[19.038,47.541],IV:[19.054,47.493],V:[19.052,47.508],VI:[19.072,47.522],VII:[19.090,47.505],VIII:[19.077,47.490],IX:[19.078,47.474],X:[19.140,47.483]};
+/* ---------- állapot ---------- */
+let lmMarkers=[]; let UTCAK=null, D=null, AG=[], map, popup, makroOf={}, markers=[], kerData=null;
+const DROOT=/\/(en|fr|de)\/[^\/]*$/.test(location.pathname)?'../':'';   // a nyelvi változatokban (en/fr/de alkönyvtár) az adatfájlok egy szinttel feljebb vannak
+const fold=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+MAKRO.forEach((m,i)=>m.ag.forEach(a=>makroOf[a]=i));
+const on=new Set(MAKRO.map((_,i)=>i));
+
+/* ---------- térkép ---------- */
+map=new maplibregl.Map({container:'map',style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#0f1a2e'}}]},
+  center:[19.065,47.500],zoom:12.3,minZoom:10,maxZoom:18,attributionControl:false});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'© 2026 Ferenczi László · Adatok: FSZEK/Hungaricana · Duna, utak: © OpenStreetMap'}),'bottom-right');
+popup=new maplibregl.Popup({closeButton:true,maxWidth:'320px'});
+const tip=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:12,className:'tip'});
+let VIEW='varos';
+
+Promise.all(['data/elofizetok_1929.json','data/duna.json','data/foutak_osm.json','data/keruletek_1929_becsult.json','data/cellatipusok_500m.json','data/utcak_1929.json']
+  .map(u=>fetch(u).then(r=>r.json()))).then(([el,duna,utak,ker,cell,utcak])=>{
+  UTCAK=utcak;
+  D=el; AG=el.agazatok; kerData=ker;
+  const pts={type:'FeatureCollection',features:el.tetelek.map((t,i)=>({type:'Feature',id:i,properties:{i,m:makroOf[t[6]]},geometry:{type:'Point',coordinates:[t[0],t[1]]}}))};
+  const go=()=>{
+    map.addSource('duna',{type:'geojson',data:duna});
+    map.addSource('utak',{type:'geojson',data:utak});
+    map.addSource('ker',{type:'geojson',data:ker});
+    map.addSource('pts',{type:'geojson',data:pts});
+    map.addSource('cell',{type:'geojson',data:cell});
+    map.addSource('utcak',{type:'geojson',data:utcak});
+    TORTENETI_TERKEPEK.forEach(t=>{ if(t.url){ map.addSource('t_'+t.id,{type:'raster',tiles:[t.url],tileSize:256,attribution:t.attr}); map.addLayer({id:'t_'+t.id,type:'raster',source:'t_'+t.id,layout:{visibility:'none'},paint:{'raster-opacity':.85}}); } });
+    map.addLayer({id:'duna-glow',type:'line',source:'duna',paint:{'line-color':'#24507e','line-width':3,'line-blur':2}});
+    map.addLayer({id:'duna',type:'fill',source:'duna',paint:{'fill-color':'#173253'}});
+    map.addLayer({id:'utak',type:'line',source:'utak',paint:{'line-color':'#2c4466','line-width':['match',['get','kategoria'],'trunk',2,'primary',1.4,.7]}});
+    map.addLayer({id:'ker',type:'line',source:'ker',paint:{'line-color':'#5b6f8f','line-width':.9,'line-dasharray':[3,3]}});
+    map.addLayer({id:'cell-shadow',type:'fill',source:'cell',layout:{visibility:'none'},paint:{'fill-color':'#8a8273','fill-opacity':.25,'fill-translate':[2,2]}});
+    map.addLayer({id:'cell',type:'fill',source:'cell',layout:{visibility:'none'},paint:{'fill-color':['match',['get','tipus'],1,TIPUS[0].szin,2,TIPUS[1].szin,3,TIPUS[2].szin,4,TIPUS[3].szin,5,TIPUS[4].szin,TIPUS[5].szin],'fill-opacity':['case',['boolean',['feature-state','hover'],false],1,.88]}});
+    map.addLayer({id:'cell-line',type:'line',source:'cell',layout:{visibility:'none'},paint:{'line-color':'#fff','line-width':1.2}});
+    map.addLayer({id:'utca-base',type:'line',source:'utcak',paint:{'line-color':'#1d2f4f','line-width':['interpolate',['linear'],['zoom'],12,.5,16,2]}});
+    map.addLayer({id:'utca-hl-glow',type:'line',source:'utcak',filter:['==',['get','id'],-1],paint:{'line-color':'#ffe7a8','line-width':10,'line-blur':6,'line-opacity':.55}});
+    map.addLayer({id:'utca-hl',type:'line',source:'utcak',filter:['==',['get','id'],-1],paint:{'line-color':'#fff4d6','line-width':2.2}});
+    map.addLayer({id:'utca-sel',type:'line',source:'utcak',filter:['==',['get','id'],-1],paint:{'line-color':'#ffd27a','line-width':3.5}});
+    const col=['match',['get','m'],...MAKRO.flatMap((m,i)=>[i,m.szin]),'#fff'];
+    map.addLayer({id:'pts-glow',type:'circle',source:'pts',paint:{'circle-color':col,'circle-radius':['interpolate',['linear'],['zoom'],11,3,15,12],'circle-blur':1,'circle-opacity':['match',['get','m'],8,.05,.16]}});
+    map.addLayer({id:'pts',type:'circle',source:'pts',paint:{'circle-color':col,'circle-radius':['interpolate',['linear'],['zoom'],11,.8,14,2.2,17,5],'circle-opacity':['match',['get','m'],8,.55,.95]}});
+    map.addLayer({id:'utca-hit',type:'line',source:'utcak',paint:{'line-color':'#000','line-width':16,'line-opacity':0.001}});
+    map.addLayer({id:'pts-hl',type:'circle',source:'pts',filter:['==',['get','i'],-1],paint:{'circle-radius':9,'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#fff','circle-stroke-width':2}});
+    LANDMARK.forEach(([n,x,y])=>{const e=document.createElement('div');e.className='lm';e.textContent=n;lmMarkers.push(new maplibregl.Marker({element:e,anchor:'left'}).setLngLat([x,y]).addTo(map));});
+    kerUpd(EV);
+    document.getElementById('loading').remove();
+    wire(); route();
+  };
+  map.loaded()?go():map.on('load',go);
+}).catch(e=>{document.getElementById('loading').textContent='Az adatok nem tölthetők be: '+e;});
+
+function setVis(ids,v){ids.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',v?'visible':'none'));}
+function applyFilter(){
+  map.setFilter('pts',['in',['get','m'],['literal',[...on]]]);
+  map.setFilter('pts-glow',['in',['get','m'],['literal',[...on]]]);
+  const n=D.tetelek.filter(t=>on.has(makroOf[t[6]])).length;
+  document.getElementById('count').innerHTML=`<span class="n">${n.toLocaleString('hu-HU')}</span> előfizető látszik a ${D.tetelek.length.toLocaleString('hu-HU')} térképre tett tételből · ${EV}`;
+}
+function showEntry(i,fly){
+  const t=D.tetelek[i]; if(!t) return;
+  map.setFilter('pts-hl',['==',['get','i'],i]);
+  const ag=t[6]>=0?AG[t[6]]:'—';
+  const jv=JOV[EV+'_'+t[9]]||{};   // jóváhagyott közösségi javítás (mezőszám → szöveg)
+  const f=k=>jv[k]!=null?jv[k]:t[k];
+  const html=`<div class="pp"><b>${esc(f(2))}</b>${f(3)?`<div>${esc(f(3))}</div>`:''}<div><span class="k">Cím:</span> ${esc(f(4))}</div><div><span class="k">Hívószám:</span> ${esc(t[5]||'—')}</div><div><span class="k">Ágazat:</span> ${esc(tA(ag))}</div>${t[7]?`<div><span class="k">Szaknévsori rovat:</span> ${esc(t[7])}</div>`:''}<div class="k" style="font-size:11px">${t[8]?'házszám pontosságú hely':'közelítő hely (utca/szomszédos házszám)'} · ${esc(t[9])}</div><div id="nyjslot"></div><button class="jvbtn" id="jvnyit">Hibát látok – javítást javaslok</button><div id="jvslot"></div></div>`;
+  popup.setLngLat([t[0],t[1]]).setHTML(html).addTo(map);
+  nyjMutat(t); document.getElementById('jvnyit').onclick=()=>jvForm(t,f);
+  if(fly) map.flyTo({center:[t[0],t[1]],zoom:Math.max(map.getZoom(),16),speed:1.4});
+}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let IDX=null;
+// keresés: név, korabeli cím, foglalkozás, hívószám – és a MAI cím (az utcavonal mai neve + a tétel házszáma), így pl. „Andrássy út 12” az 1950-es „Sztálin-út 12” tételt is megtalálja
+let UMAI=null;
+function maiCim(t){ if(!(t[10]>=0)) return ''; if(!UMAI){ UMAI={}; UTCAK.features.forEach(f=>UMAI[f.properties.id]=f.properties.mai||''); }
+  const m=UMAI[t[10]]; if(!m) return ''; const h=String(t[4]||'').match(/(\d+(?:[\/–-]\d+)?)/); return m+(h?' '+h[1]:''); }
+const cimK=x=>fold(x).replace(/utcza/g,'utca').replace(/[^a-z0-9]/g,'');   // csak akkor írjuk ki a mai címet, ha érdemben eltér
+function search(q){
+  const box=document.getElementById('hits'); q=fold(q.trim()).replace(/\s+/g,' ');
+  if(q.length<3){box.innerHTML='';return;}
+  if(!IDX) IDX=D.tetelek.map(t=>fold(t[2]+' | '+t[4]+' | '+t[3]+' | '+t[5]+' | '+maiCim(t))+' |');
+  const vegszam=/\d$/.test(q), re=vegszam?new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?!\\d)'):null;
+  const out=[]; for(let i=0;i<IDX.length&&out.length<60;i++) if(re?re.test(IDX[i]):IDX[i].includes(q)) out.push(i);
+  box.innerHTML=out.length?out.map(i=>{ const t=D.tetelek[i], mc=maiCim(t); return `<div data-i="${i}">${esc(t[2])}<small>${esc(t[4])}${mc&&cimK(mc)!==cimK(String(t[4]).replace(/^[IVX]+\.\s*/,''))?` · ma: ${esc(mc)}`:''} · ${esc(t[5])}</small></div>`; }).join(''):'<p class="muted">Nincs találat.</p>';
+}
+function wire(){
+  map.on('click','pts',e=>{e.originalEvent._done=1;showEntry(e.features[0].properties.i,false);});
+  let uh=-1;
+  map.on('mousemove','utca-hit',e=>{ if(VIEW!=='varos') return; const id=e.features[0].properties.id; if(id!==uh){uh=id; map.setFilter('utca-hl',['==',['get','id'],id]); map.setFilter('utca-hl-glow',['==',['get','id'],id]);}
+     map.getCanvas().style.cursor='pointer'; const f=e.features[0].properties; tip.setLngLat(e.lngLat).setHTML(`<b>${esc(f.nev)}</b> · ${esc(f.ker)}${/^[IVX]+$/.test(f.ker)?'. ker.':''}<br><span style="opacity:.7">${f.n} előfizető · ma: ${esc(f.mai)}</span>`).addTo(map);});
+  map.on('mouseleave','utca-hit',()=>{uh=-1; map.setFilter('utca-hl',['==',['get','id'],-1]); map.setFilter('utca-hl-glow',['==',['get','id'],-1]); tip.remove(); map.getCanvas().style.cursor='';});
+  map.on('click','utca-hit',e=>{ if(VIEW!=='varos'||e.originalEvent._done) return; tip.remove(); const id=e.features[0].properties.id; streetWin(id); utcaZoom(id,e.lngLat);});
+  document.getElementById('wx').onclick=closeWin;
+  map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
+  let hov=null;
+  map.on('mousemove','cell',e=>{ if(hov!==null) map.setFeatureState({source:'cell',id:hov},{hover:false}); hov=e.features[0].id; map.setFeatureState({source:'cell',id:hov},{hover:true}); map.getCanvas().style.cursor='pointer';});
+  map.on('mouseleave','cell',()=>{ if(hov!==null) map.setFeatureState({source:'cell',id:hov},{hover:false}); hov=null; map.getCanvas().style.cursor='';});
+  map.on('click','cell',e=>cellInfo(e.features[0]));
+  document.getElementById('zoom').onclick=()=>document.getElementById('zoom').style.display='none';
+  window.addEventListener('hashchange',route);
+}
+/* ---------- nézetek ---------- */
+function route(){
+  const v=(location.hash||'#varos').slice(1);
+  const view=['varos','ipartopografia','haztulajdon','cegek','valtozasok','technika','torteneti-terkepek','forrasok','modszer'].includes(v)?v:'varos';
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  popup.remove();
+  VIEW=view; closeWin(); AI_SEL=null; if(typeof aiSub==='function') aiSub();
+  ({varos:viewVaros,ipartopografia:viewIpar,haztulajdon:viewHaz,cegek:viewCegek,valtozasok:viewValt,technika:viewTech,'torteneti-terkepek':viewTort,forrasok:viewForrasok,modszer:viewModszer})[view]();
+  try{localStorage.setItem('hb-nezet',view)}catch(e){}
+  brandUpd();
+}
+function base(light){
+  setVis(['ipu','ipu-hl','uj','uj-hl'],false);
+  document.body.classList.toggle('light',light);
+  map.setPaintProperty('bg','background-color',light?'#f6f3ec':'#0f1a2e');
+  map.setPaintProperty('duna','fill-color',light?'#cfe2ec':'#173253');
+  map.setPaintProperty('duna-glow','line-color',light?'#9fc3d6':'#24507e');
+  map.setPaintProperty('utak','line-color',light?'#ffffff':'#2c4466');
+  map.setPaintProperty('ker','line-color',light?'#8b7f6e':'#5b6f8f');
+  document.getElementById('page').style.display='none';
+  document.getElementById('res').style.display='none';
+  document.getElementById('count').style.display='none';
+  { const _l=document.getElementById('mleg'); if(_l){ _l.style.display='none'; _l.innerHTML=''; _l.style.bottom=''; } }
+  TORTENETI_TERKEPEK.forEach(t=>setVis(['t_'+t.id],false));
+  setVis(['haz','haz-line'],false);
+  { const _n=document.getElementById('net'); if(_n){ _n.style.display='none'; if(window.NETSIM) cancelAnimationFrame(window.NETSIM); } }
+  if(typeof cgHide==='function' && map.getLayer && map.getLayer('cg-ceg')) cgHide();
+  if(map.getLayer('vc')) setVis(['vc','vc-line'],false);
+  if(map.getLayer('th')) setVis(['th'],false);
+  map.getContainer().style.right='0'; rszUpd();
+}
+function closeWin(){document.getElementById('win').style.display='none'; if(map.getLayer('utca-sel')) map.setFilter('utca-sel',['==',['get','id'],-1]); if(map.getLayer('pts-hl')) map.setFilter('pts-hl',['==',['get','i'],-1]);}
+const colOf=t=>MAKRO[makroOf[t[6]]].szin;
+function stackBar(ids){
+  const c=new Array(MAKRO.length).fill(0); ids.forEach(i=>c[makroOf[D.tetelek[i][6]]]++);
+  return `<div class="stack">${c.map((v,k)=>v?`<span title="${MAKRO[k].nev}: ${v}" style="flex:${v};background:${MAKRO[k].szin}"></span>`:'').join('')}</div>`+
+    `<div class="muted">${c.map((v,k)=>v?`<span style="white-space:nowrap"><span class="dot" style="display:inline-block;width:8px;height:8px;background:${MAKRO[k].szin};color:${MAKRO[k].szin}"></span> ${MAKRO[k].nev.split(',')[0]} ${v}</span>`:'').filter(Boolean).join(' · ')}</div>`;
+}
+function rowsHtml(ids){
+  const bus=ids.filter(i=>D.tetelek[i][6]>=0).sort((a,b)=>D.tetelek[a][6]-D.tetelek[b][6]||D.tetelek[a][2].localeCompare(D.tetelek[b][2],'hu'));
+  const per=ids.filter(i=>D.tetelek[i][6]<0).sort((a,b)=>D.tetelek[a][4].localeCompare(D.tetelek[b][4],'hu',{numeric:true}));
+  const row=i=>{const t=D.tetelek[i];return `<div class="row" data-i="${i}"><span class="dot" style="margin-top:4px;background:${colOf(t)};color:${colOf(t)}"></span><div>${esc(t[2])}<small>${esc(t[4])}${t[5]?' · '+esc(t[5]):''}${t[7]?' · '+esc(t[7].split(' | ')[0]):(t[3]?' · '+esc(t[3]):'')}</small></div></div>`;};
+  return (bus.length?`<h4>Cégek és szakmák (${bus.length})</h4>`+bus.map(row).join(''):'')+(per.length?`<h4>Egyéb előfizetők, főként lakások (${per.length})</h4>`+per.map(row).join(''):'');
+}
+function openWin(title,sub,html){
+  const w=document.getElementById('win'); w.style.display='flex'; w.style.right='56px';
+  document.getElementById('wt').textContent=title; document.getElementById('ws').innerHTML=sub; document.getElementById('wb').innerHTML=html; document.getElementById('wb').scrollTop=0;
+  document.getElementById('wb').onclick=e=>{const d=e.target.closest('[data-i]'); if(d) showEntry(+d.dataset.i,true);};
+}
+/* utcára kattintva ráközelítés a lakókörnyezetre: legalább akkora nagyításra, ahol a pontok már elválnak */
+const UTCA_ZOOM=16.6;
+function utcaZoom(id,ll){
+  const xs=[],ys=[]; D.tetelek.forEach(t=>{ if(t[10]===id){ xs.push(t[0]); ys.push(t[1]); } });
+  { const f=UTCAK.features.find(x=>x.properties.id===id); if(f) (function walk(c){ if(typeof c[0]==='number'){ xs.push(c[0]); ys.push(c[1]); } else c.forEach(walk); })(f.geometry.coordinates); }   // az utca teljes vonala is
+  if(!xs.length) return;
+  const lw=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--lw'))||300;
+  const pad={top:40,bottom:40,left:lw+30,right:470};
+  const cam=map.cameraForBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:pad,maxZoom:17.2});
+  if(cam && cam.zoom>=UTCA_ZOOM) map.easeTo({...cam,duration:900});
+  else map.easeTo({center:(cam&&cam.zoom>=UTCA_ZOOM-1.3)||!ll?cam.center:ll,zoom:UTCA_ZOOM,padding:pad,duration:900});   // rövid utca: középre; hosszú utca: a kattintás helyére
+}
+function streetWin(id){
+  const ids=[]; D.tetelek.forEach((t,i)=>{if(t[10]===id) ids.push(i);});
+  const f=UTCAK.features.find(x=>x.properties.id===id); if(!f) return;
+  const p=f.properties;
+  map.setFilter('utca-sel',['==',['get','id'],id]);
+  // az aktív kötetben használt utcanév (az utcavonalak az 1929-es réteghez tartoznak; más években a tételek címe szerinti leggyakoribb alak)
+  let cim=p.nev;
+  if(EV!==1929&&ids.length){ const c={}; ids.forEach(i=>{ const u=String(D.tetelek[i][4]||'').replace(/^[IVX]+\.\s*/,'').replace(/^[A-ZÁÉÍÓÖŐÚÜŰ]{1,2}\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ])/,'').replace(/\s*\d.*$/,'').trim(); if(u) c[u]=(c[u]||0)+1; });
+    const b=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]; if(b) cim=b[0]; }
+  openWin(cim,`${esc(p.ker)}${/^[IVX]+$/.test(p.ker)?'. kerület':''}${EV!==1929&&cim!==p.nev?` · 1929: ${esc(p.nev)}`:''} · ma: ${esc(p.mai)} · ${ids.length} előfizető (${EV})`,stackBar(ids)+'<div id="ujslot"></div>'+rowsHtml(ids));
+  ujAdat().then(()=>{ const sl=document.getElementById('ujslot'); if(sl) sl.innerHTML=ujBlock(p.mai); });
+}
+function varosLeg(){
+  const l=document.getElementById('mleg'); l.style.display='block'; l.style.bottom='46px';
+  l.innerHTML=MAKRO.map((m,i)=>`<div class="chk mlt" data-mt="${i}" style="cursor:pointer;${on.has(i)?'':'opacity:.35;text-decoration:line-through'}" title="Kattints a ki-/bekapcsoláshoz"><span class="sw" style="background:${on.has(i)?m.szin:'transparent'};border:1px solid ${m.szin}"></span>${m.nev}</div>`).join('')+
+    `<div class="muted" style="margin-top:4px">${EV===1929?'Szaknévsori besorolás.':'A névben szereplő foglalkozásból becsült besorolás.'} Kattints egy csoportra a ki-/bekapcsoláshoz; dupla kattintás: csak az a csoport.</div>`;
+  l.querySelectorAll('.mlt').forEach(d=>{ const i=+d.dataset.mt;
+    d.onclick=()=>{ on.has(i)?on.delete(i):on.add(i); sync(); };
+    d.ondblclick=()=>{ const csak=on.size===1&&on.has(i); on.clear(); if(csak) MAKRO.forEach((_,k)=>on.add(k)); else on.add(i); sync(); }; });
+  function sync(){ document.querySelectorAll('[data-m]').forEach(c=>c.checked=on.has(+c.dataset.m)); applyFilter(); varosLeg(); }
+}
+function viewVaros(){
+  base(false); setVis(['pts','pts-glow','pts-hl','utca-base'],true); setVis(['utca-hit','utca-hl','utca-hl-glow','utca-sel'],D.tetelek.some(t=>t[10]>=0)); setVis(['cell','cell-line','cell-shadow'],false);
+  document.getElementById('count').style.display='block';
+  if(!IR) irLoad().then(()=>{ if(VIEW==='varos') viewVaros(); });
+  document.getElementById('ctrl').innerHTML=`
+   <div class="sect"><h3>Keresés név, korabeli vagy mai cím, hívószám szerint</h3>
+     <input type="search" id="q" placeholder="pl. Ganz, Andrássy út 12, Aut 873-37"><div id="hits"></div></div>
+   <div class="sect"><h3>Ágazatcsoportok</h3>${MAKRO.map((m,i)=>`<label class="chk"><input type="checkbox" data-m="${i}" ${on.has(i)?'checked':''}><span class="dot" style="background:${m.szin};color:${m.szin}"></span>${m.nev}</label>`).join('')}
+     <p class="muted">${EV===1929?'A színek a szaknévsori besorolást mutatják. A betűrendes tételek fele nem szerepel a szaknévsorban, ezek főként magánlakások.':'A színek a névben szereplő foglalkozásból becsült ágazatot mutatják. A besorolatlan tételek főként magánlakások.'}</p></div>
+   <div class="sect"><h3>Tudnivaló</h3><p class="muted">Vidd a kurzort egy utcára: kivilágosodik; kattintásra megnyílik az utca előfizetőinek listája az aktív kötetből. Az utcavonalak az 1929-es utcahálózatot mutatják; a többi kötet tételei név és hely szerint, átnevezett utcáknál többségi helyzet alapján kapcsolódnak hozzájuk. Egy pontra kattintva az egyes előfizető adatai látszanak. A helyek a mai címpontokon és a Budapest Időgép utcaszintű pontjain alapulnak. A kerülethatárok az aktív kötet kerületbeosztását mutatják.</p></div>`;
+  const q=document.getElementById('q'); let tm; q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>search(q.value),180);};
+  document.getElementById('hits').onclick=e=>{const d=e.target.closest('[data-i]'); if(d) showEntry(+d.dataset.i,true);};
+  document.querySelectorAll('[data-m]').forEach(c=>c.onchange=()=>{c.checked?on.add(+c.dataset.m):on.delete(+c.dataset.m); applyFilter(); varosLeg();});
+  document.querySelectorAll('.evb').forEach(b=>b.onclick=()=>setEv(+b.dataset.ev));
+  varosLeg();
+  applyFilter();
+}
+async function viewIpar(){
+  await iparLoad(); await iparUtcaLoad(); if(VIEW!=='ipartopografia') return;
+  base(true); setVis(['pts','pts-glow','pts-hl','utca-hit','utca-hl','utca-hl-glow','utca-sel','utca-base'],false); setVis(['cell','cell-line','cell-shadow'],IPMOD==='racs'); setVis(['ipu','ipu-hl'],IPMOD==='utca');
+  document.getElementById('ctrl').innerHTML=`
+   <div class="sect"><h3>Rácsháló</h3><div class="racs">${RACSOK.map(m=>`<button data-racs="${m}" class="${IPMOD==='racs'&&m===RACS?'on':''}">${m} m</button>`).join('')}<button data-ipu="1" class="${IPMOD==='utca'?'on':''}">utca</button></div>
+    <p class="muted" style="margin:6px 0 0">${IPMOD==='utca'?'Utcánként: az 1929-es utcák (az egy vonalba eső szakaszok összevonva) a rajtuk lévő szaknévsori tételek ágazati profilja szerint; legalább 5 tétel utcánként. A vonal vastagsága a tételszámmal nő.':RACS<500?`A típusok az 500 m-es klaszterezésből származnak; ${RACS} m-en minden legalább 10 tételes cella a legközelebbi típusprofilhoz kerül.`:'Az eredeti klaszterezés felbontása; legalább 30 tétel cellánként.'}</p></div>
+   <div class="sect"><h3>Funkcionális övezettípusok</h3>
+   <p class="muted">A színek jelentése a térkép bal alsó sarkában. Kattints egy cellára az ágazati profiljáért. A típusok hierarchikus klaszterezéssel (Ward-módszer, Hellinger-távolság) készültek a szaknévsor 1929-es tételeiből.</p></div>`;
+  { const l=document.getElementById('mleg'); l.style.display='block'; l.innerHTML=`<b>Funkcionális övezettípusok</b><div class="muted" style="margin-bottom:3px">${IPMOD==='utca'?'utcák':RACS+' m-es cellák'} · szaknévsor 1929</div>`+TIPORD.map(i=>`<div class="chk"><span class="sw" style="background:${TIPUS[i].szin}"></span>${i+1}. ${TIPUS[i].nev}</div>`).join('')+`<div class="muted" style="margin-top:4px;max-width:250px">Spektrális skála a dendrogram sorrendjében (kéktől vörösig): a közeli színek rokon típusokat jelölnek (városias mag 1–2; periféria 3–5 és 4–6). A párok tagjait világosság különbözteti meg.</div>`; }
+  const r=document.getElementById('res'); r.style.display='block';
+  r.innerHTML=`<h2>Ipartopográfia, 1929 <span class="evbadge">adat: 1929</span></h2>
+   <p>A szaknévsor 29 087 tétele 1 069 rovatban és 20 ágazatban; 83%-uk a betűrendes névsorhoz, 87%-uk a térképhez köthető.</p>
+   <p class="muted">Kattints egy cellára vagy (az „utca” rácshálónál) egy utcára: a tételekből újraszámolt statisztika és előfizetőlista nyílik meg.</p>
+   <h4>Fő megfigyelések</h4>
+   <ul><li><b>Lipótváros (V.)</b> pénzügyi negyed: a bankok és biztosítók kétszeres túlsúlya.</li>
+   <li><b>Belváros (IV.)</b>: divat, ruházat, személyi szolgáltatás, kereskedelem.</li>
+   <li><b>Kőbánya (X.)</b> és az észak-pesti öv: fa-, gép- és építőanyag-ipar.</li>
+   <li>A típusok <b>átlépik a kerülethatárokat</b>: a VI. és VIII. kerület belső és külső része más övezetbe esik.</li></ul>
+   <h4>Övezettípusok dendrogramja</h4><img src="img/038_abra1_cellak_dendrogram_terkep.png" alt="Cellák dendrogramja és térképe">
+   <h4>Telephelyi hányados kerületenként</h4><img src="img/037_abra2_telephelyi_hanyados.png" alt="Telephelyi hányados">
+   <h4>Mely rovatok tömörülnek együtt?</h4><img src="img/038_abra2_rovatok_dendrogram.png" alt="Rovatok dendrogramja">
+   <h4>Kerületek ágazati rokonsága</h4><img src="img/038_abra3_keruletek_dendrogram.png" alt="Kerületek dendrogramja">
+   <h4>Ágazati összesítés</h4><img src="img/037_abra1_agazatok.png" alt="Ágazatok">
+   <p class="muted">Részletek: 037 és 038 jelentés, valamint a <a href="docs/tanulmany2_besorolas.html" target="_blank">2. módszertani tanulmány</a>. <b>Figyelem:</b> a független ellenőrzés szerint a szaknévsori rovatbesorolás kb. 22%-a hibás (rovathatár-csúszás); az arányok és típusok javítás alatt állnak.</p>`;
+  r.querySelectorAll('img').forEach(im=>im.onclick=()=>{const z=document.getElementById('zoom');z.querySelector('img').src=im.src;z.style.display='grid';});
+  racsBind(()=>{ IPMOD='racs'; try{ localStorage.setItem('hb-ipmod','racs'); }catch(e){} viewIpar(); });
+  const ub=document.querySelector('#ctrl [data-ipu]'); if(ub) ub.onclick=()=>{ IPMOD='utca'; try{ localStorage.setItem('hb-ipmod','utca'); }catch(e){} viewIpar(); };
+  map.getContainer().style.right='var(--rw)'; map.resize(); rszUpd();
+}
+function cellInfo(f){
+  const p=f.properties, bb=typeof p.bb==='string'?JSON.parse(p.bb):p.bb; const [x0,y0,x1,y1]=bb;
+  const ids=[]; D.tetelek.forEach((t,i)=>{if(t[0]>=x0&&t[0]<x1&&t[1]>=y0&&t[1]<y1) ids.push(i);});
+  const city=new Array(AG.length).fill(0), loc=new Array(AG.length).fill(0); let nb=0,cb=0;
+  D.tetelek.forEach(t=>{if(t[6]>=0){city[t[6]]++;cb++;}}); ids.forEach(i=>{const a=D.tetelek[i][6]; if(a>=0){loc[a]++;nb++;}});
+  const lq=AG.map((_,k)=>({k,n:loc[k],lq:nb&&city[k]?(loc[k]/nb)/(city[k]/cb):0})).filter(o=>o.n>=3).sort((a,b)=>b.lq-a.lq).slice(0,6);
+  const rov={}; ids.forEach(i=>{const r=D.tetelek[i][7]; if(r) r.split(' | ').forEach(x=>rov[x]=(rov[x]||0)+1);});
+  const tr=Object.entries(rov).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const ut={}; ids.forEach(i=>{const u=D.tetelek[i][10]; if(u>=0) ut[u]=(ut[u]||0)+1;});
+  const tu=Object.entries(ut).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([u,n])=>[UTCAK.features.find(x=>x.properties.id==u),n]).filter(x=>x[0]);
+  const priv=ids.length-nb;
+  const mx=Math.max(...lq.map(o=>o.lq),1);
+  const html=`<div class="muted">${ids.length} előfizető a cellában · ebből ${nb} szaknévsori (cég/szakma), ${priv} egyéb (${Math.round(100*priv/Math.max(ids.length,1))}%)</div>`+stackBar(ids)+
+   `<h4>Felülreprezentált ágazatok (a cella aránya ÷ városi arány)</h4>`+lq.map(o=>`<div class="bar"><span style="width:190px">${esc(tA(AG[o.k]))}</span><i style="width:${Math.round(110*o.lq/mx)}px;background:${MAKRO[makroOf[o.k]].szin}"></i><span class="n">${o.lq.toFixed(1)}× (${o.n})</span></div>`).join('')+
+   `<h4>Leggyakoribb rovatok</h4>`+tr.map(([k,v])=>`<div class="bar"><span style="width:250px">${esc(k)}</span><span class="n">${v}</span></div>`).join('')+
+   `<h4>Utcák a cellában – kattints a listáért</h4>`+tu.map(([f,n])=>`<div class="row" data-u="${f.properties.id}"><div>${esc(f.properties.nev)}<small>${esc(f.properties.ker)} · ${n} előfizető a cellában · ma: ${esc(f.properties.mai)}</small></div></div>`).join('')+
+   `<h4>Előfizetők a cellában</h4>`+rowsHtml(ids);
+  const _ker=aiKer((x0+x1)/2,(y0+y1)/2);
+  aiSetSel('ipar',`ipartopográfiai cella (${_ker||'?'}. ker.)`,{cellatipus:`${p.tipus}. ${TIPUS[p.tipus-1].nev}`, kerulet:_ker, kozeppont:[aiR((x0+x1)/2,4),aiR((y0+y1)/2,4)], elofizetok:ids.length, szaknevsori:nb, egyeb_foleg_lakas:priv,
+    felulreprezentalt_agazatok_LQ:lq.map(o=>({agazat:AG[o.k],db:o.n,LQ:aiR(o.lq,2)})), leggyakoribb_rovatok:tr, utcak:tu.map(([f,n])=>({utca:f.properties.nev,ma:f.properties.mai,elofizetok:n})),
+    cellatipusok:TIPUS.map((t,i)=>(i+1)+'. '+t.nev), LQ_jelentese:'a cella ágazati aránya ÷ a városi arány (1 = átlagos)'},`Telefonkönyv 1929, ${RACS} m-es cella ${_ker||''}`);
+  openWin(`${p.tipus}. ${TIPUS[p.tipus-1].nev}`,`${RACS} m-es cella · újraszámolt statisztika a cella ${ids.length} tételéből`,aiBtn()+html);
+  document.getElementById('win').style.right='calc(var(--rw) + 16px)';
+  document.getElementById('wb').onclick=e=>{const u=e.target.closest('[data-u]'); if(u){location.hash='varos'; setTimeout(()=>streetWin(+u.dataset.u),60); return;} const d=e.target.closest('[data-i]'); if(d){location.hash='varos'; setTimeout(()=>showEntry(+d.dataset.i,true),60);}};
+}
+function cellInfoOld(f){
+  const p=f.properties, prof=typeof p.profil==='string'?JSON.parse(p.profil):p.profil;
+  const arr=Object.entries(prof).sort((a,b)=>b[1]-a[1]).slice(0,7), mx=arr[0][1]||1;
+  const b=document.getElementById('cellinfo'); b.style.display='block';
+  b.innerHTML=`<b>${p.tipus}. ${TIPUS[p.tipus-1].nev}</b><div class="muted">${p.tetelek} szaknévsori tétel a cellában</div>`+arr.map(([k,v])=>`<div class="bar"><span style="width:170px">${k}</span><i style="width:${Math.round(150*v/mx)}px"></i><span class="n">${v}</span></div>`).join('');
+}
+
+/* ---------- Háztulajdon 1933 ---------- */
+const HAZ_MUTATO = {
+  ber:{nev:'Bérjövedelem (medián, pengő/év/ingatlan)', lep:[1000,2000,5000,10000,20000,40000], fmt:v=>Math.round(v).toLocaleString('hu-HU')+' P'},
+  ceg:{nev:'Cégtulajdon aránya (%)', lep:[2,5,10,20,35,50], fmt:v=>v.toFixed(1)+'%'},
+  kozt:{nev:'Fővárosi, állami, egyházi, egyesületi tulajdon (%)', lep:[2,5,10,20,35,50], fmt:v=>v.toFixed(1)+'%'},
+  uo:{nev:'Helyben lakó tulajdonos (%, magán, beépített)', lep:[30,40,50,60,70,80], fmt:v=>v.toFixed(0)+'%'},
+  tars:{nev:'Tulajdonostársak aránya (%)', lep:[5,10,15,20,30,40], fmt:v=>v.toFixed(1)+'%'},
+  em:{nev:'Átlagos emeletszám', lep:[0.2,0.5,1,1.5,2.5,3.5], fmt:v=>v.toFixed(1)},
+  villa:{nev:'Családi ház és villa aránya (%)', lep:[5,10,20,35,50,70], fmt:v=>v.toFixed(0)+'%'},
+  fr_gini:{nev:'Bérszint-egyenlőtlenség a cellán belül (Gini)', lep:[0.25,0.3,0.35,0.4,0.48,0.55], fmt:v=>v.toFixed(2).replace('.',','), csop:'tord'},
+  fr_kev:{nev:'Bérszintek keveredése (városi ötödök, 0 = egynemű, 1 = teljesen vegyes)', lep:[0.4,0.55,0.65,0.75,0.85,0.92], fmt:v=>v.toFixed(2).replace('.',','), csop:'tord'},
+  fr_tord:{nev:'Tördeltség: szomszédos házak bérszint-ugrása (1 ≈ véletlen mozaik, kisebb = egynemű foltok)', lep:[0.65,0.72,0.8,0.88,0.95,1.05], fmt:v=>v.toFixed(2).replace('.',','), csop:'tord'}
+};
+const HAZ_SZIN=['#f3efe6','#e3dcef','#c6c4e2','#9fb1d6','#6f95c4','#3f73aa','#1f4f86'];
+const AGT={}; const tA=x=>AGT[x]||x;   // ágazatnevek (adatból) fordítása a nyelvi változatokban
+let HAZ=null, HAZM=0, hazM='ber';
+/* egységes rácsméret minden cellás fülön (100): EOV-rács, 50/100/200/500 m */
+const RACSOK=[50,100,200,500]; let RACS=200; try{ const v=+localStorage.getItem('hb-racs'); if(RACSOK.includes(v)) RACS=v; }catch(e){}
+function racsHtml(megj){ return `<div class="sect"><h3>Rácsháló</h3><div class="racs">${RACSOK.map(m=>`<button data-racs="${m}" class="${m===RACS?'on':''}">${m} m</button>`).join('')}</div>${megj?`<p class="muted" style="margin:6px 0 0">${megj}</p>`:''}</div>`; }
+function racsBind(ujra){ document.querySelectorAll('#ctrl [data-racs]').forEach(b=>b.onclick=()=>{ RACS=+b.dataset.racs; try{ localStorage.setItem('hb-racs',RACS); }catch(e){} ujra(); }); }
+let IPM=0; let IPMOD='racs'; try{ if(localStorage.getItem('hb-ipmod')==='utca') IPMOD='utca'; }catch(e){}
+/* utcaszintű aggregáció az ipartopográfiában (104): az 1929-es utcák a rajtuk lévő szaknévsori tételek ágazati profilja szerint */
+async function iparUtcaLoad(){
+  if(map.getSource('ipu')) return;
+  const d=await fetch('data/racs/ipar_utca.json').then(r=>r.json());
+  map.addSource('ipu',{type:'geojson',data:d});
+  const col=['match',['get','tipus'],1,TIPUS[0].szin,2,TIPUS[1].szin,3,TIPUS[2].szin,4,TIPUS[3].szin,5,TIPUS[4].szin,TIPUS[5].szin];
+  map.addLayer({id:'ipu',type:'line',source:'ipu',layout:{'line-cap':'round','line-join':'round',visibility:'none'},paint:{'line-color':col,'line-width':['interpolate',['linear'],['zoom'],11,['interpolate',['linear'],['get','tetelek'],5,1.4,100,3.5],16,['interpolate',['linear'],['get','tetelek'],5,4,100,9]],'line-opacity':.92}});
+  map.addLayer({id:'ipu-hl',type:'line',source:'ipu',filter:['==',['get','id'],-1],layout:{'line-cap':'round',visibility:'none'},paint:{'line-color':'#222','line-width':['interpolate',['linear'],['zoom'],11,5,16,12],'line-opacity':.35}},'ipu');
+  map.on('mousemove','ipu',e=>{ map.setFilter('ipu-hl',['==',['get','id'],e.features[0].properties.id]); map.getCanvas().style.cursor='pointer'; });
+  map.on('mouseleave','ipu',()=>{ map.setFilter('ipu-hl',['==',['get','id'],-1]); map.getCanvas().style.cursor=''; });
+  map.on('click','ipu',e=>{ if(VIEW==='ipartopografia') iparUtcaInfo(e.features[0]); });
+}
+function iparUtcaInfo(f){
+  const p=f.properties, prof=typeof p.profil==='string'?JSON.parse(p.profil):p.profil;
+  const tot=Object.values(prof).reduce((a,b)=>a+b,0), city={}; let cb=0; D.tetelek.forEach(t=>{ if(t[6]>=0){ city[AG[t[6]]]=(city[AG[t[6]]]||0)+1; cb++; } });
+  const arr=Object.entries(prof).map(([k,v])=>({k,v,lq:(v/tot)/((city[k]||1)/cb)})).sort((a,b)=>b.v-a.v).slice(0,8), mx=Math.max(...arr.map(o=>o.v));
+  openWin(`${esc(p.nev)}`,`${esc(p.ker||'')} · ma: ${esc(p.mai||'–')} · ${p.tetelek} szaknévsori tétel · ${p.tipus}. ${TIPUS[p.tipus-1].nev}`,
+    `<h4>Ágazati profil (db · a városi arányhoz mért többszörös)</h4>`+arr.map(o=>`<div class="bar"><span style="width:200px">${esc(tA(o.k))}</span><i style="width:${Math.round(120*o.v/mx)}px"></i><span class="n">${o.v} · ${o.lq.toFixed(1)}×</span></div>`).join('')+
+    `<p class="muted">Az utca típusa a legközelebbi övezettípus-profil. <a href="#" id="ipu2v">Az utca előfizetői az „Éjszakai város” nézetben →</a></p>`);
+  document.getElementById('win').style.right='calc(var(--rw) + 16px)';
+  const a=document.getElementById('ipu2v'); if(a) a.onclick=ev=>{ ev.preventDefault(); location.hash='varos'; setTimeout(()=>streetWin(+p.id),80); };
+}
+async function iparLoad(){ if(IPM===RACS) return; const d=await fetch(`data/racs/ipar_${RACS}.json`).then(r=>r.json()); map.getSource('cell').setData(d); IPM=RACS; }
+function hazPaint(){
+  const m=HAZ_MUTATO[hazM]; const e=['step',['coalesce',['get',hazM],-1],'rgba(0,0,0,0)',-0.5,HAZ_SZIN[0]];
+  m.lep.forEach((t,i)=>e.push(t,HAZ_SZIN[i+1]));
+  map.setPaintProperty('haz','fill-color',e);
+  const _hl=document.getElementById('mleg'); _hl.style.display='block'; _hl.innerHTML=`<b>${m.nev}</b><div class="muted" style="margin-bottom:3px">500 m-es cellák · Budapesti ingatlanok címtára, 1933</div>`+HAZ_SZIN.map((c,i)=>`<div class="chk"><span class="sw" style="background:${c}"></span>${i==0?'< '+m.fmt(m.lep[0]):(i==HAZ_SZIN.length-1?'≥ '+m.fmt(m.lep[i-1]):m.fmt(m.lep[i-1])+' – '+m.fmt(m.lep[i]))}</div>`).join('')+`<div class="chk"><span class="sw" style="background:transparent;border:1px dashed #b9b2a5"></span>nincs adat (${m.csop?'15-nél kevesebb házszámpontos, bérjövedelemmel bíró':'5-nél kevesebb'} ingatlan)</div>`;
+}
+async function viewHaz(){
+  base(true); setVis(['pts','pts-glow','pts-hl','utca-hit','utca-hl','utca-hl-glow','utca-sel','cell','cell-line','cell-shadow'],false); setVis(['utca-base'],false);
+  if(HAZM!==RACS){ HAZ=await fetch(`data/racs/haz_${RACS}.json`).then(r=>r.json()); HAZM=RACS; if(map.getSource('haz')) map.getSource('haz').setData(HAZ); }
+  if(VIEW!=='haztulajdon') return;
+  if(!map.getLayer('haz')){
+    map.addSource('haz',{type:'geojson',data:HAZ});
+    map.addLayer({id:'haz',type:'fill',source:'haz',paint:{'fill-color':'#ccc','fill-opacity':['case',['boolean',['feature-state','hover'],false],1,.9]}},'ker');
+    map.addLayer({id:'haz-line',type:'line',source:'haz',paint:{'line-color':'#fff','line-width':1}},'ker');
+    let hv=null;
+    map.on('mousemove','haz',e=>{ if(hv!==null) map.setFeatureState({source:'haz',id:hv},{hover:false}); hv=e.features[0].id; map.setFeatureState({source:'haz',id:hv},{hover:true}); map.getCanvas().style.cursor='pointer';});
+    map.on('mouseleave','haz',()=>{ if(hv!==null) map.setFeatureState({source:'haz',id:hv},{hover:false}); hv=null; map.getCanvas().style.cursor='';});
+    map.on('click','haz',e=>{ if(VIEW!=='haztulajdon') return; const p=e.features[0].properties; const f=(k)=>p[k]==null||p[k]==='null'?'–':HAZ_MUTATO[k].fmt(+p[k]);
+      openWin(`${RACS} m-es cella`, `${p.n} ingatlan · Budapesti ingatlanok címtára 1933`,
+       Object.keys(HAZ_MUTATO).map(k=>`<div class="bar"><span style="width:260px">${HAZ_MUTATO[k].nev}</span><span class="n">${f(k)}</span></div>`).join('')+
+       `<div class="bar"><span style="width:260px">Magánszemélyek, házaspárok, társak (%)</span><span class="n">${(+p.magan).toFixed(0)}%</span></div>`+
+       `<div class="bar"><span style="width:260px">Beépítetlen telek (%)</span><span class="n">${(+p.telek).toFixed(0)}%</span></div>`+
+       `<div class="bar"><span style="width:260px">Nő tulajdonos a magántulajdonban (%)</span><span class="n">${p.no==null||p.no==='null'?'–':(+p.no).toFixed(0)+'%'}</span></div>`+
+       `<p class="muted">Csak összesített adatok; legalább 5 ingatlan cellánként. Egyéni tulajdonosnevek nem jelennek meg.</p>`+aiBtn());
+      aiSetSel('haz',`háztulajdon-cella #${p.id}`,aiHazCella(+p.id),`Háztulajdon 1933, ${RACS} m-es cella #${p.id}`);
+      document.getElementById('win').style.right='calc(var(--rw) + 16px)';});
+  }
+  setVis(['haz','haz-line'],true);
+  const _hr=([k,m])=>`<label class="chk"><input type="radio" name="hazm" value="${k}" ${k===hazM?'checked':''}> ${m.nev}</label>`;
+  document.getElementById('ctrl').innerHTML=racsHtml(RACS<=100?'Kis cellában kevés ház van: a mutatók legalább 5 ingatlanból, a tördeltség legalább 15-ből számol, ezért 50–100 m-en sok cella üres.':'Legalább 5 ingatlan cellánként; a tördeltség legalább 15 ingatlanból.')+`<div class="sect"><h3>Mutató (${RACS} m-es cellák)</h3>${Object.entries(HAZ_MUTATO).filter(([k,m])=>!m.csop).map(_hr).join('')}</div>
+   <div class="sect"><h3>Városszövet: bérszint-tördeltség</h3>${Object.entries(HAZ_MUTATO).filter(([k,m])=>m.csop).map(_hr).join('')}
+    <p class="muted">Mennyire egységes egy-egy környék a házak bérszintje szerint? Ugyanannak az évnek (1933) a szóródását méri, legalább 15 házszámpontos ingatlant tartalmazó cellákban.</p>
+    <p class="muted">A színek jelentése a térkép bal alsó sarkában. Kattints egy cellára az összes mutatóért.</p></div>`;
+  document.querySelectorAll('input[name=hazm]').forEach(i=>i.onchange=()=>{hazM=i.value; hazPaint();}); racsBind(viewHaz);
+  hazPaint();
+  const r=document.getElementById('res'); r.style.display='block';
+  r.innerHTML=`<h2>Háztulajdon, 1933 <span class="evbadge">adat: 1933</span></h2>
+   <p>A <i>Budapesti ingatlanok címtára 1933</i> 28 632 ingatlana (I–X. kerület): tulajdonostípus, helyben lakás, emeletszám, bérjövedelem; 96%-uk házszámra vagy legalább utcára pontosan térképre került.</p>
+   <h4>Fő megfigyelések</h4>
+   <ul><li>A telkek 45%-a egyetlen magánszemélyé, 20% házaspáré, 19% tulajdonostársaké; cégé 6,6%, a fővárosé 6,1%.</li>
+   <li><b>Lipótváros (V.)</b>: a házak 23%-a cégtulajdon – bérpalota-rt-k, bankok, biztosítók.</li>
+   <li><b>Lakóház és befektetés</b>: a külső kerületekben a magántulajdonosok kb. kétharmada a saját házában lakik, a belsőkben csak 37–46%.</li>
+   <li><b>Bérjövedelem</b>: a pesti belváros és a Nagykörút közti sáv medián értéke 28 ezer pengő körül, a külső kerületeké 1,3–2 ezer; a VI. és VII. kerület a körúton belül és kívül kettéválik.</li>
+   <li><b>Lakók és házak</b> (telefonkönyv 1929 × címtár 1933, kerületen belüli permutáció): az orvosok és jogászok a drágább, az ipari, közlekedési és építőipari előfizetők a legalacsonyabb bérjövedelmű házakban vannak felülreprezentálva. A tulajdonos típusa vagy ágazata ellenben alig befolyásolja, kik a lakók.</li></ul>
+   <h4>Városszövet: bérszint-tördeltség (új mutatók)</h4>
+   <p>A kérdés: egységes-e a városszövet a lakásárak tekintetében, vagy mozaikos, ahol olcsó és drága telkek váltogatják egymást? A ház bérszintjének közelítője a <b>bérsűrűség</b>: az adómentes és adóköteles bérjövedelem összege osztva a telek területe × szintszám szorzattal (pengő/m²/év). 13 377 házszámra térképezett, bérjövedelemmel, területtel és emeletszámmal is rendelkező ingatlanból, 221 cellában.</p>
+   <ul><li><b>Egyenlőtlenség (Gini)</b>: a cellán belüli szóródás nagysága – mekkora a különbség a legolcsóbb és a legdrágább házak között.</li>
+   <li><b>Keveredés</b>: a város egészére számolt bérszint-ötödök mennyire egyenletesen fordulnak elő a cellában (Shannon-egyenletesség). Egynemű környéken egy-két ötöd uralkodik.</li>
+   <li><b>Tördeltség</b>: a szomszédos (80 m-en belüli, legközelebbi három) ház bérszint-különbsége a cella szórásához mérve. 1 körül a drága és olcsó házak véletlenszerű mozaikként keverednek („só-bors” szövet); jóval 1 alatt a cella belül egynemű foltokból (utcákból, tömbökből) áll, és a különbség a foltok között van.</li></ul>
+   <p><b>Első eredmény:</b> a tördeltség a bérszinttel és az emeletszámmal ellentétesen alakul (r ≈ −0,38, illetve −0,42 a cellák között). A belső, többemeletes bérházövezet egynemű foltokból áll; a külső, földszintes városrészekben és Budán viszont olcsó és drága házak mozaikként váltakoznak. A legkevésbé tördelt 50 cella medián bérjövedelme kb. 10 200 P, a leginkább tördelt 50 celláé kb. 1 900 P.</p>
+   <p class="muted">A mutató a tájökológia fragmentáltsági mérőszámainak (foltosság, szomszédsági kontraszt) városi megfelelője. Mivel csak az 1933-as címtár tartalmaz bérjövedelmet, egyetlen évre számolható; más évekkel nem vethető össze.</p>
+   <h4>Lakók és tőke: hálózati eredmények</h4>
+   <ul><li><b>A ház ára rétegez, nem a gazdája.</b> A lakásként előfizetők között is erős a lejtő: az orvosok és jogászok a legdrágább ötödben, a közlekedési, fa- és fémipari előfizetők a legolcsóbb ötödben vannak felülreprezentálva. A tulajdonos típusa és ágazata viszont alig befolyásolja, kik a lakók.</li>
+   <li><b>Tőkeáramlás.</b> A Terézváros (VI.) és a II. kerület lakói nettó „exportálták” a háztulajdont; a VIII., VII. és V. kerület házainak bérjövedelme nagyrészt máshol lakó tulajdonosokhoz folyt.</li>
+   <li><b>Budai második otthonok.</b> A máshol lakó villatulajdonosok villái 96%-ban az I. és II. kerületben vannak, a pesti tulajdonosok sokszor a Terézvárosban laktak.</li></ul>
+   <p class="muted">A cégekre, cégjegyzőkre és kisvállalkozásokra vonatkozó hálózatok a <a href="#cegek">Céghálók</a> fülön, átrendezhető formában.</p>
+   <h4>Ki lakott drága és olcsó házakban?</h4><img src="img/051_abra1_lakok_berotod.png" alt="Lakók a ház bérjövedelem-ötöde szerint">
+   <h4>Kinek a házában kik laktak?</h4><img src="img/053_abra5_tulajdonostipus_lakok.png" alt="Tulajdonostípus és lakók ágazata">
+   <h4>Tőkeáramlás kerületenként – ingatlanszám és bérjövedelem</h4><img src="img/053_abra1_tokearamlas_db_ber.png" alt="Tőkeáramlás">
+   <h4>Budai második otthonok</h4><img src="img/053_abra2_budai_masodotthonok.png" alt="Pesti tulajdonosok budai villái">
+   <h4>Tulajdonostípusok kerületenként</h4><img src="img/048_abra1_tulajdonostipus_keruletenkent.png" alt="Tulajdonostípusok kerületenként">
+   <h4>Bérjövedelem 500 m-es cellákban</h4><img src="img/048_abra2_berjovedelem_cellak.png" alt="Bérjövedelem">
+   <h4>Mely ágazatok emberei voltak háztulajdonosok?</h4><img src="img/048_abra3_agazatok_haztulajdon.png" alt="Ágazatok a háztulajdonosok között">
+   <p class="muted">Forrás: Budapesti ingatlanok címtára 1933 (FSZEK / Hungaricana); saját feldolgozás. A honlapon csak összesítések szerepelnek; a tételes tulajdonosi adatok a kutatási adatbázisban maradnak.</p>`;
+  r.querySelectorAll('img').forEach(im=>im.onclick=()=>{const z=document.getElementById('zoom');z.querySelector('img').src=im.src;z.style.display='grid';});
+  map.getContainer().style.right='var(--rw)'; map.resize(); rszUpd();
+}
+
+/* ---------- Céghálók ---------- */
+let NET=null, netMode='ff', netQ='', netOnlyHaz=false, NS=null, netLayout='halo', CGEO=null, cgMarkers=[], CGR={ff:{helyi:1,keruleti:1,varosi:1},fh:{helyi:1,keruleti:1,varosi:1}}, cgOnlyLinked=false;
+const RCOL={helyi:'#1b9e77',keruleti:'#7570b3',varosi:'#d95f02'}, RNEV={helyi:'helyi (≤ 1 km)',keruleti:'kerületi (1–3 km)',varosi:'városi (> 3 km)'};
+const NCOL={c:'#f28e2b',ch:'#d95f02',p:'#4e79a7',h:'#7f7f7f'};
+async function viewCegek(){
+  base(true); setVis(['pts','pts-glow','pts-hl','utca-hit','utca-hl','utca-hl-glow','utca-sel','utca-base','cell','cell-line','cell-shadow'],false);
+  if(!NET) NET=await fetch('data/cegek_halo.json').then(r=>r.json());
+  if(!CGEO){ CGEO=await fetch('data/cegek_geo.json').then(r=>r.json()); CGEO.cegek.features.forEach(f=>f.properties.nf=fold(f.properties.nev)); }
+  document.getElementById('ctrl').innerHTML=`<div class="sect"><h3>Elrendezés</h3>
+   <label class="chk"><input type="radio" name="nl" value="halo" ${netLayout==='halo'?'checked':''}> hálózati (átrendezhető)</label>
+   <label class="chk"><input type="radio" name="nl" value="terkep" ${netLayout==='terkep'?'checked':''}> térképen (georeferált csomópontok)</label></div>
+   <div class="sect" id="cgret" style="display:none"><h3>Kapcsolatrétegek (távolság szerint)</h3>${['ff','fh'].map(t=>`<div style="margin:6px 0 2px;font-weight:600;font-size:12.5px">${t==='ff'?'cég – cég (közös cégjegyző)':'cég – saját ház'} <span style="font-weight:400" class="muted">${t==='ff'?'— folytonos':'— szaggatott'}</span></div>`+['helyi','keruleti','varosi'].map(r=>{const R=CGEO.retegek[t], n=R.megfigyelt[r], tot=Object.values(R.megfigyelt).reduce((a,b)=>a+b,0); return `<label class="chk"><input type="checkbox" data-t="${t}" data-r="${r}" ${CGR[t][r]?'checked':''}> <span class="sw" style="background:${RCOL[r]}"></span>${RNEV[r]}: ${n} (${Math.round(100*n/tot)}% · véletlen ${Math.round(100*R.vart_arany[r])}%)</label>`;}).join('')).join('')}
+   <label class="chk" style="margin-top:6px"><input type="checkbox" id="cgonly" ${cgOnlyLinked?'checked':''}> csak a látható kapcsolattal bíró cégek</label></div>
+   <div class="sect" id="cgnetctrl"><h3>Hálózat</h3>
+   <label class="chk"><input type="radio" name="nm" value="ff" ${netMode==='ff'?'checked':''}> Cégek összefonódása (közös cégjegyző)</label>
+   <label class="chk"><input type="radio" name="nm" value="pfh" ${netMode==='pfh'?'checked':''}> Személy–cég–ház (40 legnagyobb csoport)</label>
+   <h3 style="margin-top:12px">Keresés</h3>
+   <input id="netq" placeholder="cégnév, pl. Parkváros, Nova, Bank" value="${esc(netQ)}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid var(--paper-line)">
+   <label class="chk" style="margin-top:8px"><input type="checkbox" id="nethaz" ${netOnlyHaz?'checked':''}> csak a házbirtokos cégek kiemelése</label>
+   <div style="margin-top:10px;display:flex;gap:6px"><button class="b" id="netre">Újrarendezés</button><button class="b" id="netfit">Teljes nézet</button></div>
+   <p class="muted" style="margin-top:12px"><span style="color:${NCOL.c}">◆</span> cég · <span style="color:${NCOL.ch}">◆</span> cég saját házzal · <span style="color:${NCOL.p}">●</span> személy (név csak telefonkönyvi azonosításnál) · <span style="color:${NCOL.h}">■</span> ház</p></div>`;
+  document.querySelectorAll('input[name=nl]').forEach(i=>i.onchange=()=>{netLayout=i.value; cgLayout();});
+  document.querySelectorAll('#cgret input[data-t]').forEach(i=>i.onchange=()=>{CGR[i.dataset.t][i.dataset.r]=i.checked?1:0; cgFilter();});
+  document.getElementById('cgonly').onchange=e=>{cgOnlyLinked=e.target.checked; cgFilter();};
+  document.querySelectorAll('input[name=nm]').forEach(i=>i.onchange=()=>{netMode=i.value; netQ=''; document.getElementById('netq').value=''; netBuild();});
+  const q=document.getElementById('netq'); q.oninput=e=>{netQ=e.target.value; if(netLayout==='terkep') cgSearch(false); else netHighlight();}; q.onkeydown=e=>{if(e.key==='Enter'){ if(netLayout==='terkep') cgSearch(true); else netFocus(); }};
+  document.getElementById('nethaz').onchange=e=>{netOnlyHaz=e.target.checked; if(netLayout==='terkep') cgSearch(false); else netHighlight();};
+  document.getElementById('netre').onclick=()=>netBuild(true);
+  document.getElementById('netfit').onclick=()=>netFit();
+  const r=document.getElementById('res'); r.style.display='block';
+  r.innerHTML=`<h2>Céghálók, 1925–1935 <span class="evbadge">adat: 1925–1935</span></h2>
+   <p>A közjegyzői okiratokból (1 076 okirat, 1925–1935), az ingatlan-címtárból (1933) és a szaknévsorból (1929) összeállított cég-, cégjegyző- és háztulajdon-hálózatok. A bal oldali hálózat <b>átrendezhető</b>: a csomópontok húzhatók, egy cégre kattintva megjelennek a kapcsolatai.</p>
+   <h4>Fő megfigyelések</h4>
+   <ul><li><b>Ingatlanholdingok</b>: egy-két cég 20–30 házzal és kevés cégjegyzővel (Parkváros Rt., Nova Közlekedési és Ipari Rt., Ingatlanforgalmi és Építkezési Vállalat).</li>
+   <li><b>Bankok és iparvállalatok</b>: sok igazgató és cégvezető, átfedő tisztségek (Angol-Magyar Bank, Földhitelbank, Pesti Magyar Kereskedelmi Bank).</li>
+   <li><b>Összefonódott cégcsoportok</b>: a helyi érdekű vasutak a Pesti Magyar Kereskedelmi Bank körül; egy vegyipari blokk (Hydrobenzin, Péti Nitrogén, Szénkéneggyár); bútoripari szövetkezetek és rt-k; kőbányai textilcégek.</li>
+   <li><b>Kisvállalkozások a nagyvállalatok körül</b>: a külső nagyüzemek körül ágazatokon átívelő kiszolgáló gyűrű (fuvarozók, faipari és fémipari műhelyek); a belvárosi székhelyek és raktárak a meglévő ágazati negyedekbe települnek (textil- és bőrnegyed); a cégtulajdonú bérpaloták földszintjén a vendéglátás, kereskedelem és szolgáltatás felülreprezentált.</li></ul>
+   <h4>Földrajzi-e a cégháló?</h4>
+   <p>A hálózati elrendezésben a csomópontok helyét a kapcsolatok határozzák meg; a <b>térképes elrendezésben</b> a cégek a székhelyükön állnak (227 lokalizált cég), narancs vonal köti össze a közös cégjegyzővel összefonódott cégeket, szaggatott szürke vonal a céget a saját házaival. A személyek nem jelennek meg a térképen. A földrajzi kötődést külön próba méri (megfigyelt távolság vs. 2000 véletlen párosítás):</p>
+   <ul><li>A cégjegyzők a cégük közelében laktak: medián 1,5 km (véletlen 2,1 km); 38% 1 km-en belül (véletlen 19%).</li>
+   <li>A cégek házai a székhelyük közelében álltak: medián 1,9 km (véletlen 3,7 km).</li>
+   <li>A ritka nevű cégjegyzők saját házai a lakóhelyük közelében voltak: medián 1,5 km (véletlen 4,0 km), sokan a saját házukban laktak.</li>
+   <li>A közös cégjegyzővel összefonódott cégek viszont <b>nem</b> állnak közelebb egymáshoz, mint a véletlen cégpárok (medián 1,8 km vs. 1,9 km, 35 pár): az igazgatósági összefonódás az egész belső üzleti negyedet átfogja.</li></ul>
+   <p><b>Rétegek a térképen.</b> A térképes nézetben a kapcsolatok távolság szerint külön kapcsolhatók: <span style="color:#1b9e77">helyi (≤ 1 km)</span>, <span style="color:#7570b3">kerületi (1–3 km)</span>, <span style="color:#d95f02">városi (&gt; 3 km)</span>. A cég–cég összefonódások <b>kétpólusúak</b>: 42% helyi (véletlen 28%) és 33% városi (véletlen 31%), a kerületi léptékű kapcsolat viszont ritka (25% vs. 41%). A cégek házai túlnyomóan helyiek vagy kerületiek (31% és 38%; véletlen 9% és 31%), városi távolságra csak 30% (véletlen 60%).</p>
+   <p>A cégháló tehát kétarcú: a cég, a vezetője és a vagyona <b>helyhez kötött</b> (1–2 km-es körzet), a cégek közti összefonódás viszont <b>városi léptékű</b>. A cégek helyét a telefonkönyv betűrendes része és szaknévsora alapján azonosítottuk (507 cégből 227).</p>
+   <img src="img/056_abra1_foldrajzi_proba.png" alt="Földrajzi próba">
+   <h4>Személy–cég–ház hálózatok</h4><img src="img/053_abra3_elithalo_cegnevekkel.png" alt="Elithálózat cégnevekkel">
+   <h4>Cégek összefonódása közös cégjegyzőkön keresztül</h4><img src="img/053_abra4_ceg_osszefonodas.png" alt="Cégösszefonódások">
+   <h4>Kisvállalkozások a külső nagyüzemek körül</h4><img src="img/054_abra1_nagyuzem_kornyezet_kulso.png" alt="Kisvállalkozások a külső nagyüzemek körül">
+   <h4>Kisvállalkozás-konstellációk hat nagyüzem körül</h4><img src="img/054_abra2_konstellaciok.png" alt="Konstellációk">
+   <h4>Kisvállalkozások a belső székhelyek és raktárak körül</h4><img src="img/054_abra1_nagyuzem_kornyezet_belso.png" alt="Kisvállalkozások a belső székhelyek körül">
+   <h4>Kisvállalkozások cégtulajdonú házakban</h4><img src="img/054_abra3_cegtulajdonu_hazak.png" alt="Kisvállalkozások cégtulajdonú házakban">
+   <p class="muted">Személyek neve csak akkor jelenik meg, ha a cégjegyző név és cím alapján (≥ 0,95 bizonyossággal) azonosítható a nyilvános 1929-es telefonkönyvben; ilyenkor a telefonkönyvi névalak szerepel (150 személy). A többi személy névtelen; a személynévvel jelölt egyéni cégek „egyéni cég” felirattal szerepelnek. Források: BFL közjegyzői okiratok (Hungaricana), Budapesti ingatlanok címtára 1933, telefonkönyv és szaknévsor 1929. Részletek: 051–054.</p>`;
+  r.querySelectorAll('img').forEach(im=>im.onclick=()=>{const z=document.getElementById('zoom');z.querySelector('img').src=im.src;z.style.display='grid';});
+  cgLayout();
+}
+function cgLayout(){
+  const terkep=netLayout==='terkep';
+  document.getElementById('net').style.display=terkep?'none':'block';
+  ['netre'].forEach(id=>{const b=document.getElementById(id); if(b) b.style.display=terkep?'none':'';});
+  document.querySelectorAll('input[name=nm]').forEach(i=>i.closest('label').style.display=terkep?'none':'');
+  document.getElementById('cgret').style.display=terkep?'':'none';
+  if(terkep){ if(window.NETSIM) cancelAnimationFrame(window.NETSIM); cgMap(); }
+  else { cgHide(); const l=document.getElementById('mleg'); l.style.display='none'; netBuild(); }
+}
+function cgHide(){ setVis(['cg-el-fh','cg-el-ff','cg-el-hl','cg-haz','cg-ceg','cg-ceg-hl'],false); cgMarkers.forEach(m=>m.remove()); cgMarkers=[]; }
+function cgMap(){
+  map.getContainer().style.right='var(--rw)'; map.resize(); rszUpd();
+  if(!map.getSource('cg-ceg')){
+    map.addSource('cg-ceg',{type:'geojson',data:CGEO.cegek}); map.addSource('cg-haz',{type:'geojson',data:CGEO.hazak}); map.addSource('cg-el',{type:'geojson',data:CGEO.elek});
+    map.addLayer({id:'cg-el-fh',type:'line',source:'cg-el',filter:['==',['get','t'],'fh'],paint:{'line-color':['match',['get','r'],'helyi',RCOL.helyi,'keruleti',RCOL.keruleti,RCOL.varosi],'line-width':1.1,'line-opacity':.6,'line-dasharray':[2,2]}});
+    map.addLayer({id:'cg-el-ff',type:'line',source:'cg-el',filter:['==',['get','t'],'ff'],paint:{'line-color':['match',['get','r'],'helyi',RCOL.helyi,'keruleti',RCOL.keruleti,RCOL.varosi],'line-width':['+',1.4,['*',1.2,['get','w']]],'line-opacity':.8}});
+    map.addLayer({id:'cg-el-hl',type:'line',source:'cg-el',filter:['==',['get','a'],-99],paint:{'line-color':'#7a1f00','line-width':3}});
+    map.addLayer({id:'cg-haz',type:'circle',source:'cg-haz',paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,2,15,5],'circle-color':'#7f7f7f','circle-stroke-color':'#fff','circle-stroke-width':.8}});
+    map.addLayer({id:'cg-ceg',type:'circle',source:'cg-ceg',paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,['+',3,['*',0.9,['sqrt',['get','jz']]]],15,['+',7,['*',1.8,['sqrt',['get','jz']]]]],'circle-color':['case',['>',['get','hz'],0],'#d95f02','#f2b880'],'circle-stroke-color':'#fff','circle-stroke-width':1.2}});
+    map.addLayer({id:'cg-ceg-hl',type:'circle',source:'cg-ceg',filter:['==',['get','id'],-99],paint:{'circle-radius':12,'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#7a1f00','circle-stroke-width':2.5}});
+    const tipc=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:10});
+    map.on('mousemove','cg-ceg',e=>{ if(VIEW!=='cegek') return; map.getCanvas().style.cursor='pointer'; const p=e.features[0].properties; tipc.setLngLat(e.lngLat).setHTML(`<b>${esc(p.nev)}</b><br><span style="opacity:.7">${p.jz} cégjegyző · ${p.hz} ház · ${p.ff} összefonódás</span>`).addTo(map); });
+    map.on('mouseleave','cg-ceg',()=>{ tipc.remove(); map.getCanvas().style.cursor=''; });
+    map.on('click','cg-ceg',e=>{ if(VIEW!=='cegek') return; tipc.remove(); cgSelect(e.features[0].properties.id); });
+  }
+  setVis(['cg-el-fh','cg-el-ff','cg-el-hl','cg-haz','cg-ceg','cg-ceg-hl'],true);
+  cgMarkers.forEach(m=>m.remove()); cgMarkers=[];
+  CGEO.cegek.features.filter(f=>f.properties.nev!=='egyéni cég' && (f.properties.ff>0||f.properties.hz>=3||f.properties.jz>=10)).forEach(f=>{
+    const el=document.createElement('div'); el.className='klab'; el.style.fontSize='10.5px'; el.style.fontWeight='500'; el.textContent=f.properties.nev.length>30?f.properties.nev.slice(0,29)+'…':f.properties.nev;
+    const m=new maplibregl.Marker({element:el,anchor:'left',offset:[8,0]}).setLngLat(f.geometry.coordinates).addTo(map); m._rank=3*f.properties.ff+f.properties.hz+f.properties.jz/5; m._id=f.properties.id; cgMarkers.push(m); });
+  const zl=()=>{ const z=map.getZoom(); const th=z<12.8?12:z<13.6?6:z<14.4?2.5:0; cgMarkers.forEach(m=>m.getElement().style.display=(m._rank>=th&&!m._hide)?'':'none'); };
+  if(!window._cgz){ window._cgz=true; map.on('zoom',()=>{ if(VIEW==='cegek'&&netLayout==='terkep') zl(); }); } zl();
+  const info=document.getElementById('netinfo'); info.style.display='none';
+  { const l=document.getElementById('mleg'); l.style.display='block'; l.innerHTML=`<b>Céghálók a térképen</b>
+    <div class="chk"><span class="sw" style="background:#d95f02;border-radius:50%"></span>cég saját házzal (1933)</div>
+    <div class="chk"><span class="sw" style="background:#f2b880;border-radius:50%"></span>cég ház nélkül</div>
+    <div class="chk"><span class="sw" style="background:#7f7f7f;border-radius:50%;width:10px;height:10px"></span>a cég háza</div>
+    <div class="muted" style="margin:4px 0 2px">Kapcsolat: folytonos = közös cégjegyző, szaggatott = cég–ház; szín = távolság</div>
+    ${['helyi','keruleti','varosi'].map(r=>`<div class="chk"><span class="sw" style="background:${RCOL[r]};height:4px;border-radius:2px"></span>${RNEV[r]}</div>`).join('')}
+    <div class="muted">A pont mérete a cégjegyzők számával nő.</div>`; }
+  map.flyTo({center:[19.06,47.502],zoom:12.6});
+  cgFilter(); cgSearch(false);
+}
+function cgFilter(){
+  if(!map.getLayer('cg-el-ff')) return;
+  const on=t=>Object.keys(CGR[t]).filter(r=>CGR[t][r]);
+  map.setFilter('cg-el-ff',['all',['==',['get','t'],'ff'],['in',['get','r'],['literal',on('ff')]]]);
+  map.setFilter('cg-el-fh',['all',['==',['get','t'],'fh'],['in',['get','r'],['literal',on('fh')]]]);
+  const vis=new Set(), hz=new Set();
+  CGEO.elek.features.forEach((l,i)=>{ const p=l.properties; if(CGR[p.t][p.r]){ vis.add(p.a); if(p.b>=0) vis.add(p.b); if(p.t==='fh') hz.add(i); } });
+  const ids=[...vis];
+  map.setFilter('cg-ceg', cgOnlyLinked ? ['in',['get','id'],['literal',ids]] : null);
+  map.setLayoutProperty('cg-haz','visibility', on('fh').length? 'visible':'none');
+  cgMarkers.forEach(m=>{ m._hide = cgOnlyLinked && !vis.has(m._id); }); map.fire('zoom');
+}
+function cgSelect(id){
+  const f=CGEO.cegek.features.find(x=>x.properties.id===id); if(!f) return;
+  map.setFilter('cg-el-hl',['any',['==',['get','a'],id],['==',['get','b'],id]]); map.setFilter('cg-ceg-hl',['==',['get','id'],id]);
+  const nb=CGEO.elek.features.filter(l=>l.properties.t==='ff'&&(l.properties.a===id||l.properties.b===id)).map(l=>l.properties.a===id?l.properties.b:l.properties.a);
+  const nbl=CGEO.elek.features.filter(l=>l.properties.t==='ff'&&(l.properties.a===id||l.properties.b===id));
+  const names=nbl.map(l=>{const j=l.properties.a===id?l.properties.b:l.properties.a; return CGEO.cegek.features[j].properties.nev+' ('+String(l.properties.km).replace('.',',')+' km)';}); const hz=CGEO.hazak.features.filter(h=>h.properties.a===id);
+  const kers=[...new Set(hz.map(h=>h.properties.ker))].filter(Boolean).join(', ');
+  popup.setLngLat(f.geometry.coordinates).setHTML(`<b>${esc(f.properties.nev)}</b><br><span class="muted">${f.properties.jz} ismert cégjegyző · ${f.properties.hz} ház${kers?' ('+esc(kers)+'. ker.)':''}</span>${f.properties.szem?`<br>Cégjegyzők (telefonkönyvben azonosítva): ${esc(f.properties.szem)}`:''}${names.length?`<br>Közös cégjegyzővel: ${names.slice(0,10).map(esc).join(', ')}${names.length>10?' …':''}`:''}<br>${aiBtn()}`).addTo(map);
+  aiSetSel('ceg',f.properties.nev,{...aiFirm(id), kapcsolatretegek_osszesen:aiRetegek()},`Céghálók, térképes nézet: ${f.properties.nev}`);
+}
+function cgSearch(fly){
+  if(!map.getLayer('cg-ceg')) return; const q=fold(netQ.trim());
+  let flt=['all']; if(q.length>=2) flt.push(['in',q,['get','nf']]);
+  if(netOnlyHaz) flt.push(['>',['get','hz'],0]);
+  map.setPaintProperty('cg-ceg','circle-opacity', flt.length>1 ? ['case',flt,1,0.15] : 1);
+  if(fly && q.length>=2){ const f=CGEO.cegek.features.find(x=>fold(x.properties.nev).includes(q)); if(f){ map.flyTo({center:f.geometry.coordinates,zoom:15}); cgSelect(f.properties.id);} }
+}
+function netData(){
+  const D=netMode==='ff'?NET.ff:NET.pfh;
+  const nodes=D.nodes.map((n,i)=>({...n,i,t:netMode==='ff'?'c':n.t}));
+  const edges=D.edges.map(e=>({s:e[0],t:e[1],w:e[2]||1}));
+  return {nodes,edges};
+}
+function netBuild(reshuffle){
+  const host=document.getElementById('net'); host.querySelector('svg')?.remove();
+  const W=host.clientWidth, H=host.clientHeight;
+  const {nodes,edges}=netData();
+  const adj=nodes.map(()=>[]); edges.forEach(e=>{adj[e.s].push(e.t); adj[e.t].push(e.s);});
+  // komponensek elhelyezése spirálban, méret szerint
+  const comp={}; nodes.forEach(n=>(comp[n.g]=comp[n.g]||[]).push(n));
+  const cs=Object.values(comp).sort((a,b)=>b.length-a.length);
+  const cen={}; const sc=netMode==='ff'?1:0.75;
+  cs.forEach(c=>{ c.r=sc*(40*Math.sqrt(c.length)+34); });
+  const totA=cs.reduce((a,c)=>a+(2*c.r)*(2*c.r),0); const rowW=Math.sqrt(totA)*Math.max(1,W/H)*1.05;
+  let x=0,y=0,rowH=0;
+  cs.forEach(c=>{ const d=2*c.r; if(x>0 && x+d>rowW){ x=0; y+=rowH; rowH=0; } cen[c[0].g]=[x+c.r,y+c.r]; x+=d; rowH=Math.max(rowH,d); });
+  nodes.forEach(n=>{ const [cx,cy]=cen[n.g]; n.x=cx+(Math.random()-.5)*60; n.y=cy+(Math.random()-.5)*60; n.vx=0; n.vy=0; n.cx=cx; n.cy=cy; });
+  const svgNS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(svgNS,'svg'); host.appendChild(svg);
+  const g=document.createElementNS(svgNS,'g'); svg.appendChild(g);
+  const ge=document.createElementNS(svgNS,'g'), gn=document.createElementNS(svgNS,'g'), gl=document.createElementNS(svgNS,'g'); g.append(ge,gn,gl);
+  edges.forEach(e=>{ const l=document.createElementNS(svgNS,'line'); l.setAttribute('class','e'); l.setAttribute('stroke-width',0.7+0.8*(e.w-1)); ge.appendChild(l); e.el=l; });
+  const size=n=> netMode==='ff' ? 5+1.3*Math.sqrt(n.j||1)+ (n.h?2:0) : (n.t==='c'?5+0.9*Math.sqrt(n.d):n.t==='p'?3.8:3.4);
+  nodes.forEach(n=>{
+    const s=size(n); let el;
+    if(n.t==='c'){ el=document.createElementNS(svgNS,'rect'); el.setAttribute('width',s*1.9); el.setAttribute('height',s*1.9); el.setAttribute('transform','rotate(45)'); el.dataset.half=s*0.95; el.setAttribute('fill', (n.h>0||(netMode==='pfh'&&adj[n.i].some(j=>nodes[j].t==='h')))?NCOL.ch:NCOL.c); }
+    else if(n.t==='p'){ el=document.createElementNS(svgNS,'circle'); el.setAttribute('r',s); el.setAttribute('fill',NCOL.p); }
+    else { el=document.createElementNS(svgNS,'rect'); el.setAttribute('width',s*2); el.setAttribute('height',s*2); el.dataset.half=s; el.setAttribute('fill',NCOL.h); }
+    el.setAttribute('stroke','#fff'); el.setAttribute('stroke-width','1'); el.style.cursor='pointer'; gn.appendChild(el); n.el=el;
+    el.addEventListener('pointerdown',ev=>{ev.stopPropagation(); drag=n; n.fx=true; svg.setPointerCapture(ev.pointerId); moved=false;});
+    if(n.t==='p' && n.nev){ const t=document.createElementNS(svgNS,'text'); t.setAttribute('class','lbl'); t.style.fill='#2f4d73'; t.textContent=n.l; gl.appendChild(t); n.tl=t; n.big=false; t.style.display='none'; }
+    if(n.t==='c' && n.l!=='egyéni cég'){ const t=document.createElementNS(svgNS,'text'); t.setAttribute('class','lbl'); t.textContent=n.l.length>34?n.l.slice(0,33)+'…':n.l; gl.appendChild(t); n.tl=t; n.big=(netMode==='ff'? (n.d>=3||n.h>0||(n.j||0)>=8) : n.d>=4); if(!n.big) t.style.display='none'; }
+  });
+  let k=1, tx=W/2, ty=H/2, drag=null, pan=null, moved=false;
+  const apply=()=>{ g.setAttribute('transform',`translate(${tx},${ty}) scale(${k})`); nodes.forEach(n=>{ if(n.tl) n.tl.style.display=(n.big||k>1.6||n.hl)?'':'none'; }); };
+  svg.addEventListener('wheel',ev=>{ev.preventDefault(); const r=svg.getBoundingClientRect(); const mx=ev.clientX-r.left, my=ev.clientY-r.top; const f=Math.exp(-ev.deltaY*0.0015); tx=mx-(mx-tx)*f; ty=my-(my-ty)*f; k*=f; apply();},{passive:false});
+  svg.addEventListener('pointerdown',ev=>{ pan=[ev.clientX-tx, ev.clientY-ty]; svg.classList.add('drag'); moved=false; });
+  svg.addEventListener('pointermove',ev=>{ moved=true; if(drag){ const r=svg.getBoundingClientRect(); drag.x=(ev.clientX-r.left-tx)/k; drag.y=(ev.clientY-r.top-ty)/k; drag.vx=drag.vy=0; heat=Math.max(heat,0.25); if(!running) loop(); } else if(pan){ tx=ev.clientX-pan[0]; ty=ev.clientY-pan[1]; apply(); } });
+  svg.addEventListener('pointerup',ev=>{ if(drag && !moved) netSelect(drag); else if(!drag && !moved) netSelect(null); drag=null; pan=null; svg.classList.remove('drag'); });
+  NS={nodes,edges,adj,svg,apply,fit:null,sel:null,get k(){return k}, set view(v){[k,tx,ty]=v; apply();}};
+  // szimuláció: komponensen belüli taszítás, rugók, komponensközéppont felé húzás
+  let heat=1, running=false;
+  const byG={}; nodes.forEach(n=>(byG[n.g]=byG[n.g]||[]).push(n));
+  function tick(){
+    for(const grp of Object.values(byG)){
+      for(let a=0;a<grp.length;a++){ const p=grp[a]; for(let b=a+1;b<grp.length;b++){ const q=grp[b]; let dx=p.x-q.x, dy=p.y-q.y, d2=dx*dx+dy*dy+0.01; if(d2>90000) continue; const f=(netMode==='ff'?600:200)/d2; dx*=f; dy*=f; p.vx+=dx; p.vy+=dy; q.vx-=dx; q.vy-=dy; } }
+    }
+    edges.forEach(e=>{ const p=nodes[e.s], q=nodes[e.t]; const dx=q.x-p.x, dy=q.y-p.y, d=Math.sqrt(dx*dx+dy*dy)+0.01; const L=netMode==='ff'?48:20; const f=(d-L)*0.04; const fx=dx/d*f, fy=dy/d*f; p.vx+=fx; p.vy+=fy; q.vx-=fx; q.vy-=fy; });
+    nodes.forEach(n=>{ n.vx+=(n.cx-n.x)*0.02; n.vy+=(n.cy-n.y)*0.02; if(n===drag) return; n.x+=Math.max(-12,Math.min(12,n.vx*heat)); n.y+=Math.max(-12,Math.min(12,n.vy*heat)); n.vx*=0.55; n.vy*=0.55; });
+  }
+  function draw(){
+    edges.forEach(e=>{ const p=nodes[e.s], q=nodes[e.t]; e.el.setAttribute('x1',p.x); e.el.setAttribute('y1',p.y); e.el.setAttribute('x2',q.x); e.el.setAttribute('y2',q.y); });
+    nodes.forEach(n=>{ const h=n.el.dataset.half; if(n.el.tagName==='circle'){ n.el.setAttribute('cx',n.x); n.el.setAttribute('cy',n.y);} else if(n.t==='c'){ n.el.setAttribute('transform',`translate(${n.x},${n.y-h*1.414}) rotate(45)`);} else { n.el.setAttribute('x',n.x-h); n.el.setAttribute('y',n.y-h);} if(n.tl){ n.tl.setAttribute('x',n.x+7); n.tl.setAttribute('y',n.y-6);} });
+  }
+  function loop(){ running=true; for(let i=0;i<3;i++) tick(); draw(); heat*=0.985; if(heat>0.02||drag){ window.NETSIM=requestAnimationFrame(loop);} else running=false; }
+  // fit
+  const fit=()=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; cs.forEach(c=>{const [cx,cy]=cen[c[0].g]; x0=Math.min(x0,cx-c.r); x1=Math.max(x1,cx+c.r); y0=Math.min(y0,cy-c.r); y1=Math.max(y1,cy+c.r);}); k=Math.min(W/(x1-x0),H/(y1-y0))*0.95; tx=W/2-k*(x0+x1)/2; ty=H/2-k*(y0+y1)/2; apply(); };
+  NS.fit=fit; fit(); loop(); netHighlight();
+  document.getElementById('netinfo').style.display='none';
+}
+function netFit(){ if(NS) NS.fit(); }
+function netSelect(n){
+  if(!NS) return; NS.sel=n; const info=document.getElementById('netinfo');
+  if(!n){ info.style.display='none'; netHighlight(); return; }
+  const nb=new Set([n.i,...NS.adj[n.i]]);
+  NS.nodes.forEach(m=>{ const on=nb.has(m.i); m.el.classList.toggle('dim',!on); m.hl=on&&m.tl; if(m.tl) m.tl.classList.toggle('dim',!on); });
+  NS.edges.forEach(e=>{ const on=e.s===n.i||e.t===n.i; e.el.classList.toggle('dim',!on); e.el.classList.toggle('hl',on); });
+  NS.apply();
+  const nbr=NS.adj[n.i].map(j=>NS.nodes[j]);
+  const firms=nbr.filter(m=>m.t==='c').map(m=>m.l), pers=nbr.filter(m=>m.t==='p').length, hz=nbr.filter(m=>m.t==='h');
+  const kind=n.t==='c'?'cég':n.t==='p'?(n.nev?n.l:'személy (névtelenítve)'):n.l;
+  let html=`<b>${esc(n.t==='c'?n.l:kind)}</b>${n.t==='p'&&n.nev?' <span class="muted">(telefonkönyv 1929, név és cím alapján azonosítva)</span>':''}`;
+  if(netMode==='ff') html+=`<br><span class="muted">${n.j||0} ismert cégjegyző · ${n.h||0} ház a címtárban (1933)</span><br>Közös cégjegyzővel kapcsolódik (${firms.length}): ${firms.slice(0,12).map(esc).join(', ')}${firms.length>12?' …':''}`;
+  else html+=`<br><span class="muted">${n.t==='c'?'cég':n.t==='p'?'cégjegyző':'ingatlan'}</span><br>${n.t==='c'?(()=>{const pn=nbr.filter(m=>m.t==='p'&&m.nev).map(m=>m.l); return pn.length?`Azonosított cégjegyzők: ${pn.map(esc).join(', ')}<br>`:'';})():''}${firms.length?`Cégek (${firms.length}): ${firms.slice(0,10).map(esc).join(', ')}${firms.length>10?' …':''}<br>`:''}${pers?`Személyek: ${pers}<br>`:''}${hz.length?`Házak: ${hz.length} (${[...new Set(hz.map(h=>h.l.replace('ház, ','')))].join(', ')})`:''}`;
+  aiSetSel('net', n.t==='c'?n.l:kind, {halozat:netMode==='ff'?'cégek összefonódása közös cégjegyzőn át':'személy–cég–ház hálózat', csomopont:{tipus:n.t==='c'?'cég':n.t==='p'?'cégjegyző':'ház', nev:n.t==='p'&&!n.nev?'(névtelenítve)':n.l, ismert_cegjegyzok:n.j, hazak:n.h, fokszam:NS.adj[n.i].length},
+     komponens_merete:NS.nodes.filter(m=>m.g===n.g).length, szomszed_cegek:firms, szomszed_szemelyek_szama:pers, szomszed_azonositott_szemelyek:nbr.filter(m=>m.t==='p'&&m.nev).map(m=>m.l), szomszed_hazak:hz.map(h=>h.l),
+     masodszomszed_cegek:[...new Set(NS.adj[n.i].flatMap(j=>NS.adj[j]).filter(j=>j!==n.i&&NS.nodes[j].t==='c'&&!NS.adj[n.i].includes(j)).map(j=>NS.nodes[j].l))].slice(0,25)},`Céghálók, hálózati nézet: ${n.t==='c'?n.l:kind}`);
+  info.innerHTML=html+aiBtn(); info.style.display='block';
+}
+function netHighlight(){
+  if(!NS) return; const q=fold(netQ.trim()); let any=false;
+  NS.edges.forEach(e=>{e.el.classList.remove('dim','hl');});
+  NS.nodes.forEach(n=>{ const hitQ=q.length>=2 && n.t==='c' && fold(n.l).includes(q); const hitH=netOnlyHaz && n.t==='c' && (n.h>0 || (netMode==='pfh' && NS.adj[n.i].some(j=>NS.nodes[j].t==='h')));
+    const on=(!q||q.length<2||hitQ) && (!netOnlyHaz||hitH); n.el.classList.toggle('dim', (q.length>=2||netOnlyHaz) && !on); n.hl=(q.length>=2&&hitQ)||(netOnlyHaz&&hitH); if(n.tl) n.tl.classList.toggle('dim',(q.length>=2||netOnlyHaz)&&!on); if(on&&(q.length>=2||netOnlyHaz)) any=true; });
+  NS.apply();
+}
+function netFocus(){
+  if(!NS) return; const q=fold(netQ.trim()); const n=NS.nodes.find(m=>m.t==='c'&&q.length>=2&&fold(m.l).includes(q)); if(!n) return;
+  const host=document.getElementById('net'); const k=2.2; NS.view=[k, host.clientWidth/2-k*n.x, host.clientHeight/2-k*n.y]; netSelect(n);
+}
+
+function viewTort(){
+  base(true); setVis(['pts','pts-glow','pts-hl','utca-hit','utca-hl','utca-hl-glow','utca-sel','utca-base'],false); setVis(['cell','cell-line','cell-shadow'],false);
+  const st=TORTENETI_TERKEPEK;
+  document.getElementById('ctrl').innerHTML=`
+   <div class="sect"><h3>Alátett térképek</h3>${st.map(t=>`<div class="layerrow"><input type="radio" name="alat" value="${t.id}" ${t.url?'':'disabled'} ${t.aktiv&&t.url?'checked':''}><div>${t.nev}<small>${t.ev} · ${t.attr}</small></div></div>`).join('')}
+   <label class="muted" style="display:block;margin-top:10px">Átlátszóság <input class="rng" type="range" id="op" min="0" max="100" value="85"></label></div>
+   <div class="sect"><h3>BFL Térképtár – ajánlott lapok (jelzettel, külső hivatkozás)</h3>${BFL_LAPOK.map(l=>`<div class="layerrow"><div><a href="${l.url}" target="_blank" rel="noopener">${l.cim}</a><small>${l.jelzet} · ${l.ev}</small></div></div>`).join('')}</div>
+   <div class="sect"><h3>Más gyűjtemények</h3>${EGYEB_LAPOK.map(l=>`<div class="layerrow"><div><a href="${l.url}" target="_blank" rel="noopener">${l.cim}</a><small>${l.jelzet} · ${l.ev}</small></div></div>`).join('')}</div>
+   <div class="sect"><h3>Saját réteg hozzáadása</h3><input type="text" id="xyz" placeholder="https://…/{z}/{x}/{y}.png">
+     <button class="b" id="addx" style="margin-top:6px">Hozzáadás</button><p class="muted" id="xmsg"></p></div>
+   <div class="sect"><h3>Ráhelyezés</h3><label class="chk"><input type="checkbox" id="ptson"> 1929-es előfizetők pontjai</label></div>
+   <div class="sect"><p class="muted">A Claude-előnézetben külső csempék nem töltődnek be; a GitHub Pages-en igen. A BFL térképtárának lapjai csak felhasználási engedéllyel tehetők ki; a saját georeferált lapokat a QGIS „XYZ csempék előállítása” eszközével a tárhely <code>tiles/</code> mappájába lehet tenni.</p></div>`;
+  const sel=()=>{const v=(document.querySelector('[name=alat]:checked')||{}).value; st.forEach(t=>setVis(['t_'+t.id],t.id===v));};
+  document.querySelectorAll('[name=alat]').forEach(r=>r.onchange=sel); sel();
+  document.getElementById('op').oninput=e=>st.forEach(t=>map.getLayer('t_'+t.id)&&map.setPaintProperty('t_'+t.id,'raster-opacity',e.target.value/100));
+  document.getElementById('ptson').onchange=e=>setVis(['pts'],e.target.checked);
+  document.getElementById('addx').onclick=()=>{
+    const u=document.getElementById('xyz').value.trim(); const m=document.getElementById('xmsg');
+    if(!/\{z\}.*\{x\}.*\{y\}/.test(u)){m.textContent='A címben szerepeljen {z}, {x} és {y}.';return;}
+    const id='u'+Date.now(); st.push({id,nev:'Saját réteg',ev:'',url:u,attr:'felhasználói réteg',aktiv:true});
+    map.addSource('t_'+id,{type:'raster',tiles:[u],tileSize:256}); map.addLayer({id:'t_'+id,type:'raster',source:'t_'+id,paint:{'raster-opacity':.85}},'duna-glow');
+    viewTort(); document.querySelector(`[name=alat][value=${id}]`).checked=true; sel();
+  };
+}
+
+function viewForrasok(){
+  base(true); document.getElementById('ctrl').innerHTML='<div class="sect"><p class="muted">Szöveges oldal – a térkép a többi nézetben érhető el.</p></div>';
+  const p=document.getElementById('page'); p.style.display='block';
+  p.innerHTML=`<div class="in"><h2>Feldolgozott források</h2>
+  <div class="jvinfo"><b>Hibák és javítás.</b> Az adatbázis közel 180 ezer térképre tett tétele hét, 1906–1950 között nyomtatott telefonkönyv gépi szövegfelismerésével (OCR) készült. Többszöri tisztítás – kézi és gépi utcanév-javítás, topográfiai összevetés, nyelvi ellenőrzés – ellenére maradtak benne hibásan olvasott nevek, foglalkozások és címek, sőt a gépi javítás is tévedhet. A gép által gyanúsnak ítélt szavakat a tétel felugró ablaka jelzi. <b>Bárki javasolhat javítást</b> a tétel „Hibát látok” gombjával – GitHub-fiókkal (a projekt GitHub-oldalán) vagy fiók nélkül is. A javaslatok naplóba kerülnek; minden hónap elején, ha legalább 20 összegyűlt, a szerző egy csomagban átnézi és jóváhagyja őket, és csak a jóváhagyott javítások kerülnek be az adatba és a honlapra. Az eredeti OCR-alak a naplóban megmarad.</div>
+  <p>A honlap két részből álló forrásbázisra épül. <b>A) Feldolgozott források</b>: hét telefonkönyv-évfolyam betűrendes része, az 1929-es szaknévsor, az 1933-as ingatlan-címtár, egy levéltári okiratsorozat, valamint térképi és helynévi segédletek – ezekből készülnek a térképek és mutatók. <b>B) Feldolgozásra váró források</b>: a további évfolyamok, a még fel nem dolgozott szaknévsorok és a bevonható új sorozatok – ezek a következő bővítési lépések, a jelenlegi adatbázisnak nem részei. Minden forrásnál megadjuk, mit tartalmaz, hogyan dolgoztuk fel, és mi jelenik meg belőle nyilvánosan. <span class="tag">nyilvános</span> = tételesen böngészhető, <span class="tag p">összesítve</span> = csak aggregált, név nélkül.</p>
+
+  <h2 style="margin-top:28px">A) Feldolgozott források</h2>
+  <div class="src"><h3>1. Budapesti telefonkönyvek – betűrendes rész, hét évfolyam (1906–1950)</h3>
+   <div class="meta">Fővárosi Szabó Ervin Könyvtár, Budapest-gyűjtemény · <a href="https://library.hungaricana.hu/hu/collection/fszek_budapesti_telefonkonyvek/" target="_blank" rel="noopener">Hungaricana: Budapesti telefonkönyvek 1906–1950</a> · <span class="tag">nyilvános</span></div>
+   <p>A főváros és környéke telefonelőfizetőinek betűrendes jegyzéke: név, foglalkozás vagy cégjelleg, cím, hívószám. Egy előfizetőnek több állomása is lehet (lakás, üzlet, iroda). Minden évfolyam külön idősík a térképen; a „Változások” fül ezeket veti össze.</p>
+   <table class="ev"><tr><th>Kötet</th><th>Oldalak</th><th>Feldolgozás</th><th>Budapesti tétel</th><th>Térképen</th><th>ebből házszámpontos</th></tr>
+    <tr><td>1906. november</td><td>11–471.</td><td>szövegréteg + tételbontás</td><td>9 857</td><td>9 073 (92%)</td><td>67%</td></tr>
+    <tr><td>1917</td><td>10–497.</td><td>szövegréteg + tételbontás</td><td>21 711</td><td>18 763 (86%)</td><td>69%</td></tr>
+    <tr><td>1929. május</td><td>betűrendes rész</td><td>OCR, soronkénti ellenőrzés</td><td>kb. 40 000 fő- és altétel</td><td>36 991</td><td>≈78%</td></tr>
+    <tr><td>1936. május</td><td>31–406.</td><td>saját OCR (Tesseract, hun)</td><td>35 191</td><td>32 440 (92%)</td><td>75%</td></tr>
+    <tr><td>1948. március</td><td>29–326.</td><td>saját OCR</td><td>24 767</td><td>21 490 (87%)</td><td>66%</td></tr>
+    <tr><td>1949. december</td><td>45–369.</td><td>saját OCR</td><td>28 118</td><td>24 632 (88%)</td><td>68%</td></tr>
+    <tr><td>1950. december</td><td>60–563.</td><td>saját OCR, automatikus hasábfelismerés</td><td>40 814</td><td>34 623 (85%)</td><td>70%</td></tr></table>
+   <p class="muted" style="margin:10px 0 4px"><b>Eredeti kötetcímek és elérhetőség</b> (a könyvtári katalógus szerinti címalak; „…” = a katalógus is rövidíti)</p>
+   <table class="ev"><tr><th>Kötet</th><th>Eredeti cím</th><th>Elérés</th></tr><tr><td>1906. november</td><td><i>Távbeszélő hálózatok előfizetőinek és nyilvános állomásainak betűrendes névsora 1906. november</i></td><td><a href="https://library.hungaricana.hu/hu/view/FszekCimNevTarak_20_00_1906/" target="_blank" rel="noopener">Hungaricana</a></td></tr><tr><td>1917</td><td><i>A budapesti és a környékbeli távbeszélő-hálózatok … névsora 1917</i></td><td><a href="https://library.hungaricana.hu/hu/view/FszekCimNevTarak_20_00_1917/" target="_blank" rel="noopener">Hungaricana</a></td></tr><tr><td>1929. május</td><td><i>Budapest és környékének távbeszélő betürendes- és szaknévsora 1929. május</i></td><td><a href="https://bea.fszek.hu/handle/20.500.14711/228375" target="_blank" rel="noopener">FSZEK BEA</a></td></tr><tr><td>1936. május</td><td><i>Budapest és környékének betürendes távbeszélő névsora 1936. május</i></td><td><a href="https://bea.fszek.hu/handle/20.500.14711/228371" target="_blank" rel="noopener">FSZEK BEA</a></td></tr><tr><td>1948. március</td><td><i>A budapesti egységes hálózat (Budapest és környéke) betűrendes távbeszélőnévsora 1948 március</i></td><td><a href="https://bea.fszek.hu/handle/20.500.14711/228373" target="_blank" rel="noopener">FSZEK BEA</a></td></tr><tr><td>1949. december</td><td><i>Budapesti távbeszélőnévsor 1949. december</i></td><td><a href="https://bea.fszek.hu/handle/20.500.14711/228372" target="_blank" rel="noopener">FSZEK BEA</a></td></tr><tr><td>1950. december</td><td><i>Budapesti Távbeszélőnévsor 1950. december</i></td><td><a href="https://bea.fszek.hu/handle/20.500.14711/228374" target="_blank" rel="noopener">FSZEK BEA</a></td></tr></table>
+   <dl><dt>Feldolgozás</dt><dd>tételbontás behúzás és hívószám szerint; utcanév-konkordancia a mai nevekhez (Budapest Időgép, kézi konkordancia az 1945 utáni átnevezésekhez); OCR-hibás utcanevek javítása topográfiai összevetéssel; a név- és foglalkozásmezők gépi nyelvi ellenőrzése, a bizonytalan szavak jelölésével és a látogatók által beküldhető, a szerző által jóváhagyott javításokkal (lásd Módszer); geokódolás házszámra vagy utcára; évfolyamok közti összekötés név alapján</dd>
+   <dt>A honlapon</dt><dd>„Éjszakai város”: böngészés és keresés évenként; „Változások”: idősíkok összevetése; „Technikatörténet”: hívószám-szerkezet és központok</dd>
+   <dt>Korlát</dt><dd>csak az előfizetők szerepelnek: a polgári és üzleti réteg felülreprezentált, a munkásság és a kisiparosok nagy része hiányzik; a saját OCR-rel feldolgozott kötetekben (1936–1950) több a név- és címhiba</dd></dl></div>
+
+  <div class="src"><h3>2. Budapesti távbeszélő-névsor, 1929. május – szaknévsor</h3>
+   <div class="meta">ugyanazon kötet második része · <span class="tag">nyilvános</span> <span class="tag p">összesítve</span></div>
+   <p>Az előfizető cégek, iparosok, kereskedők és szabadfoglalkozásúak szakmák, illetve „rovatok” szerint csoportosítva, az ügyvédektől a vasöntődékig.</p>
+   <dl><dt>Terjedelem</dt><dd>29 087 tétel, 1 069 rovat</dd>
+   <dt>Feldolgozás</dt><dd>rovatfejek automatikus felismerése magyar betűrend szerint; a rovatok 20 ágazatba sorolása; összekötés a betűrendes résszel hívószám és név alapján (83%)</dd>
+   <dt>A honlapon</dt><dd>ágazati színkód az „Éjszakai város” nézetben; az „Ipartopográfia” fül övezettípusai, dendrogramjai és telephelyi hányadosai</dd>
+   <dt>Korlát</dt><dd>a rovathatárok 12,8%-a ellenőrizendő; egy cég több rovatban is szerepelhet</dd>
+   <dt>1936-os szaknévsor</dt><dd>feldolgozás alatt (415–620. o., saját OCR): 29 918 tétel, ebből 65% köthető a betűrendes részhez; a rovatfejek ellenőrzése után kerül a honlapra – lásd B) 2.</dd></dl></div>
+
+  <div class="src"><h3>3. Budapesti ingatlanok címtára, 1933</h3>
+   <div class="meta">Budapest, 1934 · FSZEK · <a href="https://library.hungaricana.hu/hu/view/FszekCimNevTarak_18_016_01/" target="_blank" rel="noopener">Hungaricana: FszekCimNevTarak_18_016_01</a> · 838 oldal · <span class="tag p">összesítve</span></div>
+   <p>Az I–X. kerület minden telke utcánként és házszámonként. Minden telekhez szerepel a tulajdonos neve és lakcíme, a telekkönyvi betét és a helyrajzi szám, a terület négyszögölben, az emeletszám és a pengőben kifejezett bérjövedelem. Ez a két világháború közti Budapest egyik legrészletesebb ingatlan-nyilvántartása.</p>
+   <dl><dt>Terjedelem</dt><dd>28 632 ingatlan, 8 665 kereszthivatkozás (sarokházak), 1 743 utca</dd>
+   <dt>Feldolgozás</dt><dd>a digitalizált kötet szövegrétegéből szabályalapú tételfelismerés; az utcanevek illesztése a kötet saját utcamutatójához; tulajdonostípus (9 kategória); geokódolás házszámra vagy utcára (≈96%); összekötés a telefonkönyvvel (2 025 tulajdonos)</dd>
+   <dt>A honlapon</dt><dd>„Háztulajdon 1933” fül: választható méretű (50–500 m-es) cellák mutatói (bérjövedelem, tulajdonostípusok, helyben lakás, emeletszám), tulajdonosnevek nélkül</dd>
+   <dt>Korlát</dt><dd>OCR-zaj az utcafejekben; 1929 és 1933 között négy év eltérés; a név szerinti azonosítás valószínűségi</dd></dl></div>
+
+  <div class="src"><h3>4. Közjegyzői okiratok – cégjegyzési aláírás-hitelesítések, 1929</h3>
+   <div class="meta">Budapest Főváros Levéltára, VII. fond (közjegyzői iratok) · <a href="https://archives.hungaricana.hu/hu/lear/Kozjegyzoi/" target="_blank" rel="noopener">Hungaricana: Közjegyzői okiratok</a> · <span class="tag p">összesítve</span></div>
+   <p>Cégek képviselőinek aláírását hitelesítő közjegyzői okiratok. Az okiratokból kiderül, ki milyen minőségben képviselt egy céget, és hol lakott.</p>
+   <dl><dt>Terjedelem</dt><dd>1 076 okirat (1925–1935), 2 208 résztvevő: 543 kulcsszavas keresésből (1929), 533 célzott, név- és cégre szóló keresésből</dd>
+   <dt>Feldolgozás</dt><dd>a levéltári adatbázis rekordjaiból: a képviselő és a cég szétválasztása, a lakcím geokódolása, összekötés a telefonkönyvvel és az ingatlan-címtárral</dd>
+   <dt>A honlapon</dt><dd>csak összesített eredmények (a módszertani leírásban); a rekordok közzétételéhez a tartalomgazda hozzájárulása szükséges</dd>
+   <dt>Korlát</dt><dd>a minta válogatott (kulcsszavas és célzott keresések), nem teljes; a budapesti cégállománynak csak egy részét fedi le</dd></dl></div>
+
+  <div class="src"><h3>5. Térképi és helynévi segédletek</h3>
+   <div class="meta"><span class="tag">nyilvános</span></div>
+   <dl><dt>OpenStreetMap</dt><dd>mai címpontok, Duna, úthálózat – © OpenStreetMap-közreműködők (ODbL)</dd>
+   <dt>Budapest Időgép</dt><dd>BFL / Hungaricana – az 1908, 1916 és 1937 közötti utcanevek helye; az átnevezett és megszűnt utcák utcaszintű elhelyezéséhez</dd>
+   <dt>Plan of Budapest, 1931</dt><dd>Stanford University Libraries, közkincs (sy238bp4796) – georeferálás folyamatban, történeti alátétnek</dd>
+   <dt>Kerülethatárok</dt><dd>kötetenként: a mai városrészek (OSM) a telefonkönyvi kerületjelek többsége szerint, Budapest 1910-es határán belül (MTA 1870–1910 településhatárok); 1950: a mai kerülethatárok</dd>
+   <dt>A kötetek bevezető oldalai</dt><dd>1906–1950 – a hívószámok szerkezete, a központok, az átszámozások és az utcanév-változások jegyzékei (OCR); a „Technikatörténet” fül forrása</dd>
+   <dt>Rács</dt><dd>egységes EOV-rács (EPSG:23700), választható 50, 100, 200 vagy 500 m-es cellákkal</dd></dl></div>
+
+  <h2 style="margin-top:28px">B) Feldolgozásra váró források</h2>
+  <p>Az alábbiak még nem részei az adatbázisnak. A már kiépített feldolgozási lánc (OCR, tételbontás, címnormalizálás, geokódolás, név és hívószám szerinti összekötés) mindegyikre alkalmazható; a sorrend a ráfordítást és a várható hasznot tükrözi.</p>
+
+  <div class="src"><h3>1. További telefonkönyv-évfolyamok</h3>
+   <div class="meta">ugyanaz a Hungaricana-gyűjtemény · sűrűbb idősor a lakó- és cégcserélődéshez</div>
+   <table class="ev"><tr><th>Időszak</th><th>Kötetek</th><th>Állapot</th></tr>
+    <tr><td>1906–1929</td><td>1912. szeptember · 1913. december · 1914. június · 1920. május</td><td>nincs feldolgozva</td></tr>
+    <tr><td>1929–1945</td><td>1939. május · 1940. szeptember · 1941. június (cégek, szaknévsor) · 1942 · 1943. január (betűrendes és szaknévsor)</td><td>1941: nyers OCR részben kész; a többi nincs feldolgozva</td></tr>
+    <tr><td>1945 után</td><td>1945. április, július, október (+ pótfüzet) · 1946. január (pótfüzet) · 1947. január</td><td>nyers OCR részben kész (1947: 382 oldal); tételbontás, geokódolás hátra van</td></tr></table></div>
+
+  <div class="src"><h3>2. A feldolgozott évfolyamok szaknévsorai</h3>
+   <div class="meta">a betűrendes részekhez hívószámmal köthetők · ágazati besorolás becslés helyett</div>
+   <dl><dt>1936</dt><dd>folyamatban: rovatfejek felismerése és ágazati besorolás kész, ellenőrzés után kerül a térképre</dd>
+   <dt>1948, 1949</dt><dd>331–561., illetve 377–558. o. – OCR újrafuttatása automatikus hasábfelismeréssel szükséges</dd>
+   <dt>1917</dt><dd>576–861. o. – nincs feldolgozva; addig az ágazat a névben szereplő foglalkozásból becsült</dd>
+   <dt>1906, 1950</dt><dd>a kötetekben nincs szaknévsor</dd></dl></div>
+
+  <div class="src"><h3>3. Új, utca- vagy címszintű sorozatok</h3>
+   <div class="meta">nyilvánosan elérhető, a térképhez cím, név vagy székhely alapján köthető források</div>
+   <dl><dt>Budapesti ingatlanok címtára, további évfolyamok</dt><dd>pl. 1934 (<a href="https://library.hungaricana.hu/hu/view/FszekCimNevTarak_18_016_02/" target="_blank" rel="noopener">FszekCimNevTarak_18_016_02</a>) – az 1933-as kötettel azonos szerkezet, a meglévő feldolgozás megismételhető; a tulajdonviszonyok, a bérszint és a tördeltség időbeli változásához</dd>
+   <dt>Hiteles cím- és lakjegyzékek</dt><dd>pl. <i>Budapest évkönyve. Hiteles czim és lakjegyzék</i> (1898), Budapesti Czim- és Lakásjegyzék – FSZEK Cím- és névtárak, Hungaricana. A telefon előtti évtizedek lakó- és cégtopográfiája utca és házszám szerint</dd>
+   <dt>A budapesti részvénytársaságok állapota és üzleteredményei</dt><dd>1906–1909 – társaságonkénti tőke és eredmény, székhely alapján köthető a telefonkönyvhöz</dd>
+   <dt>Központi Értesítő, Compass pénzügyi évkönyv</dt><dd>cégbejegyzések, székhelyek, telephelyek, cégjegyzők – a „Céghálók” időbeli kiterjesztéséhez (részben előfizetéses adatbázisokban)</dd>
+   <dt>Építési és telepengedélyezési iratok</dt><dd>BFL, Budapest Időgép – gyártelepek és üzemek telekszintű datálásához</dd>
+   <dt>Büntetőperek (BFL, Hungaricana)</dt><dd>ügyészségi és bírósági büntetőperek rekordjai; bűnözéstörténeti réteghez, kizárólag összesítve</dd></dl></div>
+
+  <p class="muted">A forrásdokumentumok jogai a forrásintézményeknél maradnak (FSZEK, BFL, Arcanum/Hungaricana, Stanford University Libraries). A honlap saját feldolgozásai: © 2026 Ferenczi László, CC BY 4.0.</p>
+  </div>`;
+}
+function viewModszer(){
+  base(true); document.getElementById('ctrl').innerHTML='<div class="sect"><p class="muted">Szöveges oldal – a térkép a többi nézetben érhető el.</p></div>';
+  const p=document.getElementById('page'); p.style.display='block';
+  p.innerHTML=`<div class="in"><h2>Módszer és források</h2>
+  <div class="jvinfo"><b>Hibák és javítás.</b> Az adatbázis közel 180 ezer térképre tett tétele hét, 1906–1950 között nyomtatott telefonkönyv gépi szövegfelismerésével (OCR) készült. Többszöri tisztítás – kézi és gépi utcanév-javítás, topográfiai összevetés, nyelvi ellenőrzés – ellenére maradtak benne hibásan olvasott nevek, foglalkozások és címek, sőt a gépi javítás is tévedhet. A gép által gyanúsnak ítélt szavakat a tétel felugró ablaka jelzi. <b>Bárki javasolhat javítást</b> a tétel „Hibát látok” gombjával – GitHub-fiókkal (a projekt GitHub-oldalán) vagy fiók nélkül is. A javaslatok naplóba kerülnek; minden hónap elején, ha legalább 20 összegyűlt, a szerző egy csomagban átnézi és jóváhagyja őket, és csak a jóváhagyott javítások kerülnek be az adatba és a honlapra. Az eredeti OCR-alak a naplóban megmarad.</div>
+
+  <p>A <b>Halló, Budapest!</b> a budapesti telefonkönyvek (1906–1950) adatait teszi térképen böngészhetővé, várostopográfiai és társadalomtörténeti kutatás céljára. Hét kötet betűrendes része van feldolgozva és idősíkként térképre téve (1906. november, 1917, 1929. május, 1936. május, 1948. március, 1949. december, 1950. december); az 1929-es kötet szaknévsora adja az ágazati elemzések alapját. A források teljes leírása a „Feldolgozott források” fülön található.</p>
+  <h3>Feldolgozás röviden</h3><ol>
+  <li>Szövegfelismerés: Tesseract OCR hasáb- és sorpozícióval, a késői köteteknél automatikus hasábfelismeréssel; 1906-ban a PDF-be ágyazott szövegréteg; az 1929-es kötet gyenge tételei látásmodellel javítva.</li>
+  <li>Tételbontás behúzás és hívószám szerint; kötetenként stabil tételazonosító.</li>
+  <li>Geokódolás: korabeli → mai utcanév (Budapest Időgép, kézi és adatvezérelt konkordancia az átnevezésekhez), házszámpontos illesztés OSM-címpontokra, ennek hiányában szomszédos házszám vagy utcaszint; évenkénti korabeli kerülethatárok.</li>
+  <li>Utcanév-javítás: OCR-hibás utcanevek javítása a mai utcával való topográfiai egybeesés alapján, minden kötetben és a teljes szövegben; a többi kötet tételei az 1929-es utcavonalakhoz kötve.</li>
+  <li>Ágazati besorolás: 1929-ben a szaknévsor 1 069 rovata és 20 ágazata (összekötés a betűrendes tételekkel hívószám és név alapján), a többi kötetben a névben szereplő foglalkozásból.</li>
+  <li>Elemzések: övezettípusok és rovatcsoportok hierarchikus klaszterezéssel (dendrogramok); egységes, választható EOV-rács; utcaszintű jelleg és folytonosság; idősíkok összevetése.</li>
+  <li>Nyelvi ellenőrzés a név- és foglalkozásmezőkön, gyanús szavak jelölésével és jóváhagyás utáni közösségi javítással.</li></ol>
+  <h3>Ágazati besorolás</h3>
+  <p>Az előfizetőket 21 ágazatba, a térképeken 9 főcsoportba soroljuk. Két módszer van használatban:</p>
+  <ul><li><b>Szaknévsori besorolás (1929, „Ipartopográfia”, „Éjszakai város”).</b> A szaknévsor 1 069 rovata a rovatnév szótövei alapján kap ágazatot; a betűrendes tételek a hívószám, a név és a cím alapján kapcsolódnak a rovatokhoz (83%).</li>
+  <li><b>Foglalkozásnév-alapú besorolás (minden év, „Változások”).</b> A betűrendes tételben szereplő foglalkozásból vagy cégjellegből („ügyvéd”, „gabonakereskedő”, „kávéháza”) kézi szótár alapján; személyneveknél csak a név utáni részt vizsgálja. Mivel a szaknévsor nélküli kötetekre is alkalmazható, az idősíkok ezzel hasonlíthatók össze.</li></ul>
+  <p><b>Ismert hiba.</b> A két módszer összevetése feltárta, hogy az 1929-es szaknévsorban 47 rovat (kb. 4 400 tétel, a besorolt tételek 22%-a) rovathatár-csúszás vagy szótő-ütközés miatt hibás ágazatot kapott (pl. kávéházak a „Kátránytermék gyárak”, gyógyszertárak a „Gyertyagyárak” rovatban). Ez az „Ipartopográfia” arányait és övezettípusait érinti; javítása folyamatban van. A „Változások” fület nem érinti. Részletek: <a href="docs/tanulmany2_besorolas.html" target="_blank">2. tanulmány</a>.</p>
+  <h3>Hálózati nézőpontok</h3>
+  <p>A helyek jellemzése mellett az adatbázis <b>viszonyokat</b> is vizsgál: kik laktak kinek a házában, honnan hova áramlott a háztulajdon, és kik kötötték össze a cégeket az ingatlanvagyonnal.</p>
+  <ol><li><b>Rétegek összekötése.</b> A telefontételek a címükön (kerület, utca, házszám) vagy a közös házszámponton keresztül kapcsolódnak az 1933-as ingatlanokhoz; a személyek névkulcs és cím alapján, bizonyossági fokkal (0,95 / 0,75 / 0,5).</li>
+  <li><b>Keveredés (tulajdonos–lakó).</b> Lakó az, aki a ház címén előfizető, de nem a tulajdonos és nem azonos vezetéknevű. Kategóriaszintű mátrixot számolunk (a ház bérjövedelem-ötöde vagy tulajdonostípusa × a lakók ágazata), és véletlen elrendezéshez hasonlítjuk, amelyben a lakókat <i>kerületen belül</i> keverjük a házak között. Így a földrajzi tömörülés kiszűrődik.</li>
+  <li><b>Tőkeáramlás.</b> A máshol lakó tulajdonos lakóhelyéből irányított, súlyozott kerületi háló készül (darabszám és bérjövedelem szerint), nettó „export–import” egyenleggel.</li>
+  <li><b>Elithálózat.</b> Személy–cég–ház gráf a közjegyzői okiratokból és az ingatlan-címtárból: összefüggő csoportok, közvetítő szereplők. Közös névkulcs csak ritka nevekre köt össze. A háló célzott, név- és cégre szóló levéltári keresésekkel sűrítve (141 keresés, 565 okirat).</li></ol>
+  <p class="muted">Eredmények a „Háztulajdon 1933” (lakók, tőkeáramlás) és a „Céghálók” (cégek, cégjegyzők, kisvállalkozások) fülön. Nyilvánosan csak kategóriaszintű mátrixok, kerületi áramlások és névtelenített hálóábrák jelennek meg.</p>
+  <h3>Korlátok</h3><p>A telefonkönyv csak az előfizetőket tartalmazza: a kisiparosok, a munkások és a nők alulreprezentáltak. Az 1929-es kerülethatárok becslések. Az 1929-es szaknévsori rovatbesorolás kb. 22%-a hibás vagy ellenőrizendő (javítás alatt).</p>
+  <h3>Adatvédelem és eltávolítás</h3><p>A névsorok nyilvánosan kiadott, 1950 előtti források. Ha egy bejegyzés élő személyre vonatkozik, vagy leszármazottként kéred egy tétel elrejtését, írj a projekt GitHub-oldalán (Issues), és a tételt a következő frissítésben elrejtjük. A levéltári (közjegyzői) és az ingatlan-címtári tételes adatok nem nyilvánosak; a Céghálók fülön személynév csak akkor jelenik meg, ha a cégjegyző név és cím alapján (≥ 0,95 bizonyossággal) azonosítható a nyilvános 1929-es telefonkönyvben, a telefonkönyvi névalakkal.</p>
+  <h3>Kötetenkénti feldolgozási megjegyzések</h3><div id="kotetmegj"></div>
+  <h3>Szaknévsorok: mit ad a feldolgozásuk az ipartörténetnek?</h3>
+  <p>Jelenleg csak az 1929-es szaknévsor van tételesen feldolgozva; a többi kötetnél az ágazat a betűrendes névsor névsorában szereplő foglalkozás- és cégnév-szavakból becsült. Ez három dolgot korlátoz:</p>
+  <ul><li><b>Lefedettség.</b> A becslés csak akkor működik, ha a név elárulja a szakmát. A semleges nevű cégek (pl. „X és Társa”, „… r.-t.”) és a lakások közös „besorolatlan” csoportba kerülnek – ez kötettől függően a tételek 16–53%-a (ennek egy része valóban lakás: a telefon egyre inkább a lakásokban is elterjedt) –, így az ipari arányok alulbecsültek, és évről évre eltérő mértékben.</li>
+  <li><b>Felbontás.</b> A kulcsszavas besorolás 21 ágazatot és 9 főcsoportot különít el; a szaknévsorok több száz szakrovatot (pl. gépgyárak, vegyi gyárak, textilgyárak, nyomdák külön). Az iparágak saját térképe – pl. a gépipar kiköltözése a peremre, a textil- és ruhaipar belvárosi műhelyei – csak így rajzolható meg.</li>
+  <li><b>Összevethetőség.</b> Az „Ipartopográfia” övezettípusai az 1929-es szaknévsorból készültek; más évre csak szaknévsorból számolhatók újra.</li></ul>
+  <p><b>Többletismeret, ha a szaknévsorok is feldolgozásra kerülnek</b> (1917: 576–861., 1936: 415–620., 1948: 331–561., 1949: 377–558. o.; 1941-es cégszaknévsor; az 1943. januári külön szaknévsor-kötet a legrészletesebb, még nincs letöltve):</p>
+  <ul><li><b>Az ipari övezetek időbeli változása</b> 1917 és 1949 között ugyanazzal a módszerrel: belvárosi műhelyipar visszaszorulása, Angyalföld, Kőbánya, Csepel és a peremvárosok iparosodása, a háborús évek és az 1948 körüli államosítások pillanatképe.</li>
+  <li><b>Megbízható ágazati arányok</b> évenként, a „besorolatlan” csoport torzítása nélkül.</li>
+  <li><b>A cégek tevékenységi köre</b>: ugyanaz a cég több rovatban is szerepelhet – ez a termékszerkezet, a diverzifikáció jele.</li>
+  <li><b>Telephelyfunkciók</b>: gyártelep, raktár, iroda, fióküzlet gyakran külön címmel szerepel – a termelés és az irányítás térbeli szétválása követhető.</li>
+  <li><b>Hirdetések</b>: a kiemelt, keretes bejegyzések a cégméret és a piaci jelenlét közelítő jelzői.</li></ul>
+  <p class="muted">Korlát: a szaknévsorba a felvétel önkéntes (és részben díjköteles) volt, így nem ipari összeírás – a telefonnal rendelkező és megjelenni kívánó cégeket mutatja. A feldolgozott OCR-szöveg az 1936-os, 1948-as és 1949-es szaknévsorhoz már rendelkezésre áll (04_adat_ocr/ocr_nyers).</p>
+  <h3>Idősíkok</h3><p>A „Változások” fül a feldolgozott telefonkönyveket idősíkként kezeli; bármely kettő összevethető, választható méretű (50, 100, 200 vagy 500 m-es) cellákban; az egységes rács mindhárom cellás fülön ugyanaz (EOV-koordináták, 0-hoz igazítva). Az évek közti összevethetőség érdekében az ágazati arányok minden évre ugyanazzal, a foglalkozásnevekből dolgozó kulcsszavas besorolással készülnek (az 1906-os kötetnek nincs szaknévsora). A folytonosság (ugyanaz az előfizető mindkét kötetben) név alapján, a legközelebbi címre illesztve becsült; névrokonok miatt a távoli egyezések bizonytalanok. Az 1906-os címeket a Budapest Időgép 1908-as utcanévrétegével oldottuk fel; 1906 novemberében a belső Kerepesi út a mai Rákóczi út.</p>
+  <h3>Nyelvi ellenőrzés és közösségi javítás</h3><p>A név- és foglalkozásmezők köznévi szavait kötetenként gépi nyelvi ellenőrzés nézi át (Hunspell magyar szótár, a hét kötet saját szókincse és a Tesseract magyar szólistája). Érvényesnek számít a korabeli helyesírás (<i>czég</i>, hiányzó hosszú ékezet), a gyakori rövidítés és az összetett szó is. A gép csak akkor javít, ha a jelölt egyértelmű: egy betű eltérés tipikus OCR-tévesztéssel vagy ékezettel (<i>űgyvéd → ügyvéd</i>, <i>títkár → titkár</i>), két betű eltérés csak hosszú szónál és a kötetekben gyakori jelölttel, illetve az elveszett kötőjel visszaállítása (<i>fűszerés → fűszer- és</i>); korabeli írásmódot nem modernizál. A javításokat a tétel felugró ablaka jelzi (áthúzott eredeti → javított alak). A bizonytalan szavakat a gép <b>gyanúsként</b> jelöli, és a felugró ablakban javaslattal figyelmeztet.</p><p><b>Javítási szabály.</b> Bármely tételhez – gyanús jelöléstől függetlenül – a „Hibát látok” gombbal javítás küldhető be (mező, javított szöveg, megjegyzés), GitHub-fiókkal vagy anélkül. A beküldés időbélyeggel naplóba kerül, és a jóváhagyásig nem jelenik meg. Minden hónap elején, ha legalább 20 jóvá nem hagyott javaslat gyűlt össze, ezekből havi javítási csomag készül a projekt GitHub-tárában; a szerző értesítést kap, soronként elfogadja vagy elutasítja a javaslatokat, és a jóváhagyott javítások a következő frissítéssel bekerülnek az adatba és a honlapra. Ha 20-nál kevesebb gyűlt össze, a javaslatok a következő hónapra átkerülnek. Az eredeti OCR-alak a naplóban megmarad.</p>
+  <h3>MI alapú adatértelmezés</h3><p>A claude.ai-on megnyitott lapon a kijelölt cellák, cégek és hálózati csomópontok mellett megjelenik az <b>„Értelmezd (MI)”</b> gomb, a bal oldali sávban pedig a <b>„Kérdezz az adatról (MI)”</b> panel. Az értelmezést egy nagy nyelvi modell (Anthropic Claude) készíti; csak a lapon már nyilvános, összesített adatokat kapja meg (a kijelölt adatszeletet, illetve a lap saját lekérdező függvényeinek eredményét), a forrásokra és korlátaikra vonatkozó módszertani tájékoztatóval együtt. A hívás a néző saját claude.ai-fiókján fut, első használatkor engedélyt kér. A válasz gépi értelmezés: a megfigyelést és a feltevést elkülöníti, de tévedhet, ezért a számokat a térképen érdemes ellenőrizni. Más tárhelyen (pl. GitHub Pages) a funkció nem jelenik meg.</p>
+  <h3>Munkamódszer és mesterséges intelligencia</h3><p>A feldolgozás MI-asszisztenssel (Anthropic Claude) folytatott iteratív munkával készült. A kutatási kérdéseket, a forrásokat, az elfogadási küszöböket, az adatvédelmi szabályokat és a közzétételi döntéseket a szerző határozta meg; az asszisztens írta és futtatta a feldolgozó kódot, látásmodellként javította a gyenge OCR-tételeket, és elkészítette a fordításokat. Minden lépés kimenetét a szerző ellenőrizte vagy mintavétellel értékelte. A folyamat, a szoftveres háttér és a rögzített szabályok leírása a projekt GitHub-tárában olvasható (FOLYAMAT.md).</p>
+  <h3>Szerző, licenc és hivatkozás</h3><p>© 2026 Ferenczi László. A feldolgozott adatok, ábrák és szövegek <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a> licenccel szabadon felhasználhatók a szerző megnevezésével; a kód MIT-licencű. Az OpenStreetMap-adatok ODbL alatt állnak. A forrásdokumentumok jogai a forrásintézményeknél maradnak.</p><p>Javasolt hivatkozás: Ferenczi László (2026): <i>Hallo, Budapest! A GIS database and webGIS of the Budapest telephone directories (1906–1950) – dataset, code and website</i> (1.0.0). Zenodo. <a href="https://doi.org/10.5281/zenodo.24391859" target="_blank" rel="noopener">https://doi.org/10.5281/zenodo.24391859</a> <span class="muted">(a DOI a Zenodo-rekord közzétételével válik élővé)</span></p><p id="kontakt2"><b>Szerző:</b> Ferenczi László, PhD – Univerzita Karlova, Filozofická fakulta, Ústav pro archeologii, Prága.<br><b>Támogatás:</b> PRIMUS/24/SSH/012 – <i>Fluvial anthropospheres in the medieval and early modern periods – case studies from Czechia and Hungary</i> (Univerzita Karlova).<br><b>Elérhetőség:</b> Laszlo.Ferenczi@ff.cuni.cz · ORCID: <a href="https://orcid.org/0009-0000-0341-1997">0009-0000-0341-1997</a></p><div class="docbox"><h3 style="margin-top:0">Részletes módszertani tanulmányok (letölthető)</h3><ul><li><a href="docs/tanulmany1_feldolgozas.html" target="_blank">1. A telefonkönyvek feldolgozása: a nyomtatott oldaltól a térképi pontig</a> <span class="muted">(<a href="docs/tanulmany1_feldolgozas.pdf" download>PDF</a>)</span> – források, szövegfelismerés és látásmodell, tételbontás, térképre helyezés, ellenőrző mérések</li><li><a href="docs/tanulmany2_besorolas.html" target="_blank">2. Ágazati besorolás, összevethetőség és idősíkok</a> <span class="muted">(<a href="docs/tanulmany2_besorolas.pdf" download>PDF</a>)</span> – szaknévsori és foglalkozásnév-alapú besorolás, feltárt hibák, a „Változások” mutatói</li></ul></div>
+  </div>`;
+  irLoad().then(()=>{ const el=document.getElementById('kotetmegj'); if(el) el.innerHTML='<ul>'+IR.retegek.map(r=>`<li><b>${r.ev}</b> – ${esc(r.forras)}${r.szaknevsor===false?' · szaknévsor nélkül':''}${r.megj?'. '+esc(r.megj):''}</li>`).join('')+'</ul>'; });
+}
+/* ---------- Idősíkok (072) ---------- */
+// Az előfizetői rétegek listája az idoretegek.json-ból jön: újabb kötet = új elem a „retegek” tömbben, a kód nem változik.
+let IR=null, EV=1929, EVDATA={}, VCSEL=null, VCPAR=null, VCMET='n', VCGRP=0, VCKI='';
+let IRM=0;
+async function irLoad(){ if(!IR||(VIEW==='valtozasok'&&IRM!==RACS)){ const m=VIEW==='valtozasok'||!IR?RACS:IRM; IR=await fetch(`data/racs/idoretegek_${m}.json`).then(r=>r.json()); IRM=m; VCSEL=new Set(IR.retegek.map(r=>r.ev)); if(map.getSource('vc')) map.getSource('vc').setData(IR.cellak); } return IR; }
+function evLabel(ev){ const r=IR&&IR.retegek.find(x=>x.ev===ev); return r?r.cimke:String(ev); }
+const NEZET_ADAT={ipartopografia:'Budapesti távbeszélő-névsor, 1929. május – szaknévsor',haztulajdon:'Budapesti ingatlanok címtára, 1933',cegek:'Közjegyzői okiratok 1925–1935 · ingatlan-címtár 1933 · telefonkönyv 1929'};
+async function brandUpd(){
+  await irLoad(); const s=document.getElementById('evsel'), a=document.getElementById('aktiv'); if(!s) return;
+  const mozgo=VIEW==='varos'||VIEW==='technika', valt=VIEW==='valtozasok';
+  s.style.display=valt?'none':'';
+  s.innerHTML=IR.retegek.map(r=>`<button data-ev="${r.ev}" class="${(mozgo&&r.ev===EV)||(valt&&VCSEL&&VCSEL.has(r.ev))?'on':''} ${mozgo||valt?'':'fix'}" title="${esc(r.cimke)}">${r.ev}</button>`).join('');
+  s.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const ev=+b.dataset.ev;
+    if(VIEW==='valtozasok'){ if(VCSEL.has(ev)){ if(VCSEL.size>2) VCSEL.delete(ev); } else VCSEL.add(ev); viewValt(); brandUpd(); return; }
+    if(VIEW==='technika'){ setEv(ev).then(()=>viewTech()); return; }
+    if(VIEW!=='varos'){ setEv(ev).then(()=>{location.hash='varos';}); return; } setEv(ev); });
+  const r=IR.retegek.find(x=>x.ev===EV);
+  a.innerHTML=mozgo?`<span class="k">Aktív kötet</span>${esc(r.cimke)}`
+    :valt?(VCPAR?`<span class="k">Összevetés</span>${VCPAR[0]} → ${VCPAR[1]}`:'')
+    :NEZET_ADAT[VIEW]?`<span class="k">A fül adatai</span>${NEZET_ADAT[VIEW]}`:'';
+}
+/* korabeli kerülethatárok az aktív évhez (093): mai városrészek a telefonkönyvi kerületjelek szerint; 1950: mai kerületek */
+const KERCACHE={};
+async function kerUpd(ev){
+  try{ if(!KERCACHE[ev]) KERCACHE[ev]=await fetch(`data/keruletek_${ev}.json`).then(r=>r.json()); }catch(e){ return; }
+  const K=KERCACHE[ev]; if(!map.getSource('ker')) return;
+  map.getSource('ker').setData(K);
+  markers.forEach(m=>m.remove()); markers.length=0;
+  K.features.forEach(f=>{ const e=document.createElement('div'); e.className='klab'; e.textContent=f.properties.kerulet+'.'; markers.push(new maplibregl.Marker({element:e}).setLngLat(f.properties.lp).addTo(map)); });
+}
+async function setEv(ev){
+  await irLoad();
+  if(!EVDATA[1929]) EVDATA[1929]=D;
+  if(!EVDATA[ev]){ const r=IR.retegek.find(x=>x.ev===ev); EVDATA[ev]=await fetch(DROOT+r.fajl).then(x=>x.json()); }
+  EV=ev; D=EVDATA[ev]; IDX=null; popup.remove(); closeWin();
+  map.getSource('pts').setData({type:'FeatureCollection',features:D.tetelek.map((t,i)=>({type:'Feature',id:i,properties:{i,m:makroOf[t[6]]},geometry:{type:'Point',coordinates:[t[0],t[1]]}}))});
+  const utcas=D.tetelek.some(t=>t[10]>=0);
+  setVis(['utca-hit','utca-hl','utca-hl-glow','utca-sel'],utcas&&VIEW==='varos');
+  if(VIEW==='varos') viewVaros();
+  kerUpd(ev);
+  brandUpd();
+}
+function evSect(){
+  if(!IR) return '';
+  const r=IR.retegek.find(x=>x.ev===EV);
+  return `<div class="sect"><h3>Idősík</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${IR.retegek.map(x=>`<button class="b evb" data-ev="${x.ev}" style="${x.ev===EV?'background:#ffd27a;border-color:#ffd27a;color:#1b2a44;font-weight:600':''}">${x.ev}</button>`).join('')}</div>
+   <p class="muted" style="margin-top:6px">${esc(r.forras)} · ${r.tetel.toLocaleString('hu-HU')} tétel.${r.szaknevsor?'':' <b>Szaknévsor nincs:</b> az ágazat a névben szereplő foglalkozásból becsült, az utcalista nem elérhető.'}</p></div>`;
+}
+
+/* --- Technikatörténet fül: a hívószámok szerkezete --- */
+const TH_PAL=['#1f77b4','#e6550d','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#17becf','#bcbd22','#393b79','#ffbb78','#98df8a'];
+const TH_KULCS={
+  1906:{f:s=>'Központ',cim:'egyetlen központ',le:'Kétszer kétjegyű számok (pl. 23-35), központjelzés nélkül. Kézi kapcsolás: a hívó a számot szóban mondta be a kezelőnek, párokra tagolva („27—86”, azaz huszonhét–nyolcvanhat). A szám nem árul el helyet.'},
+  1917:{f:s=>/^József/.test(s)?'József':'Központ (jelzés nélkül)',cim:'központ',le:'A számok többsége jelzés nélküli; a „József” előtag külön központot jelöl. A két csoport térbeli elkülönülése a központkörzet első nyoma.'},
+  1929:{f:s=>(s.split(' ')[0]||'?'),cim:'központjel',le:'A kötet magyarázata szerint a szám előtti betű az állomás kapcsolóközpontjának kezdőbetűje, az „Aut” pedig azt jelenti, hogy az állomás automata központba van kötve. Automata állomásról az Újpest, Lágymányos és Kőbánya kézi központba kötött előfizetőit előhívóval (924-90, 582-20, 482-20) lehetett elérni, majd a kezelőnőnek kellett bemondani a számot.'},
+  1936:{f:s=>s.slice(0,3),cim:'számcsoport (első két jegy)',le:'1936. június 28-tól az összes budapesti hívószám megváltozott; a hat számjegyet tárcsázni kellett, a kapcsolást az automata központ létesítette. A kötet öt központterületet nevez meg (Teréz, József, Belváros, Krisztina, Lipót) – a számcsoportok térképe ezekhez illeszkedik.'},
+  1948:{f:s=>s.slice(0,2),cim:'számcsoport (első két jegy)',le:'„Budapesti egységes hálózat”: gépi (automata) és kézi kapcsolású központok együtt. A kézi központok (pl. Mátyásföld, Rákosszentmihály, Sashalom, Soroksár) előfizetőit előbb a központ számának tárcsázásával, majd a kezelőtől kérve lehetett elérni; a kézi állomásokon a központot forgattyúval csengették fel. A 12 leggyakoribb kétjegyű csoport színes, a többi szürke.'},
+};
+const thKey=ev=>TH_KULCS[ev]||TH_KULCS[ev>=1945?1948:1936];
+async function viewTech(){
+  base(true); setVis(['pts','pts-glow','pts-hl','utca-hit','utca-hl','utca-hl-glow','utca-sel','utca-base','cell','cell-line','cell-shadow'],false);
+  await irLoad();
+  if(!EVDATA[1929]) EVDATA[1929]=D;
+  if(!EVDATA[EV]){ const r=IR.retegek.find(x=>x.ev===EV); EVDATA[EV]=await fetch(DROOT+r.fajl).then(x=>x.json()); }
+  const T=EVDATA[EV].tetelek, K=thKey(EV), cnt={};
+  T.forEach(t=>{ if(t[5]){ const k=K.f(t[5]); cnt[k]=(cnt[k]||0)+1; } });
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]); const ci=Object.fromEntries(top.map((k,i)=>[k,i]));
+  const fc={type:'FeatureCollection',features:T.filter(t=>t[5]).map(t=>({type:'Feature',properties:{c:ci[K.f(t[5])]??-1},geometry:{type:'Point',coordinates:[t[0],t[1]]}}))};
+  if(!map.getSource('th')){ map.addSource('th',{type:'geojson',data:fc});
+    map.addLayer({id:'th',type:'circle',source:'th',paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,1.2,14,2.6,17,5],'circle-opacity':.85,
+      'circle-color':['match',['get','c'],...TH_PAL.flatMap((c,i)=>[i,c]),'#b9b2a5']}},'ker'); }
+  else map.getSource('th').setData(fc);
+  setVis(['th'],true);
+  const ossz=Object.values(cnt).reduce((a,b)=>a+b,0);
+  const l=document.getElementById('mleg'); l.style.display='block';
+  l.innerHTML=`<b>Előfizetők – ${K.cim}</b><div class="muted" style="margin:2px 0 4px">${EV} · ${ossz.toLocaleString('hu-HU')} térképre tett szám</div>`+
+    top.map((k,i)=>`<div class="chk"><span class="sw" style="background:${TH_PAL[i]}"></span><span style="min-width:96px;display:inline-block">${esc(k)}${EV>=1936?'…':''}</span><span class="muted">${cnt[k].toLocaleString('hu-HU')}</span></div>`).join('')+
+    (Object.keys(cnt).length>12?`<div class="chk"><span class="sw" style="background:#b9b2a5"></span>egyéb csoport</div>`:'');
+  document.getElementById('ctrl').innerHTML=`<div class="sect"><h3>${EV}: a számok formája</h3><p class="muted">${K.le}</p>
+    <p class="muted">Az évet a cím alatti gombokkal válthatod. A színek jelentése a térkép bal alsó sarkában.</p></div>
+   <p class="muted" style="padding:0 16px">Az összefoglaló és a források a jobb oldali panelen.</p>`;
+  const r=document.getElementById('res'); r.style.display='block';
+  r.innerHTML=`<h2>Technikatörténet <span class="evbadge">1906–1950</span></h2>
+   <h4>Összefoglalás</h4>
+    <p>A hívószám a hálózat <b>fizikai</b> szerkezetét őrzi, nem a közigazgatásit: a szám eleje megmutatja, melyik telefonközpontra volt bekötve az állomás. Ezért a számcsoportok térképe a <b>központkörzeteket</b> rajzolja ki, a számformák egymásutánja pedig a <b>kézi kapcsolástól az automatáig</b> vezető utat. Az új számtartományok a hálózat <b>bővülését</b> jelzik, két átszámozás között pedig a hívószám az előfizetők <b>összekötésének</b> is megbízható kulcsa (megbízhatóbb, mint az OCR-zajos név).</p>
+   <h4>${EV}: a számok formája (a térképen)</h4><p>${K.le}</p>
+   <h4>A számformák idővonala</h4>
+    <table class="vt"><tr><th>Év</th><th>Forma</th><th>Példa</th></tr>
+     <tr><td>1906</td><td>2 + 2 jegy, központjel nélkül</td><td>23-35</td></tr>
+     <tr><td>1917</td><td>2–3 + 2 jegy, részben központnévvel</td><td>József 48-16</td></tr>
+     <tr><td>1929</td><td>központjel + 3 + 2 jegy</td><td>Aut 149-39, J 342-29</td></tr>
+     <tr><td>1936</td><td>csoportjel + 3 + 2 jegy</td><td>1-319-84, 2-592-38</td></tr>
+     <tr><td>1948–1950</td><td>3 + 3 jegy</td><td>138-878</td></tr></table>
+   <h4>Amit a kötetek maguk írnak</h4><ul>
+    <li><b>1906</b> (Tudnivalók, II.): az 1901. június 22-i miniszteri rendelet óta a kapcsolóhivatalnak a név helyett a „kapcsolási számot” kell bemondani; a számot párokra tagolva kell mondani, a kezelő megismétli.</li>
+    <li><b>1917</b>: a hívást még a központ kezelői kapcsolják.</li>
+    <li><b>1929</b> (Magyarázat): betű = a kapcsolóközpont kezdőbetűje, „Aut” = automata központ; a csillag (*) egy alközpontba kötött, sorozatos számú vezetékek egyikét jelöli (a központ a szabadot kapcsolja); előhívók az Újpest, Lágymányos és Kőbánya kézi központhoz.</li>
+    <li><b>1936</b> (Fontos figyelmeztetés): június 28-tól minden budapesti hívószám megváltozik; központterületek: Teréz, József (Kőbánya, Csepel, Kispest, Pestszenterzsébet), Belváros, Krisztina (Vár, Óbuda, Svábhegy, Zugliget, Lágymányos, Albertfalva, Békásmegyer, Csillaghegy, Budafok), Lipót (Zugló, Újpest, Rákospalota, Pestújhely).</li>
+    <li><b>1948–1950</b>: „budapesti egységes hálózat” gépi és kézi kapcsolású központokkal; a ○ jellel megjelölt állomások a névsorban más címen is szerepelnek.</li></ul>
+    <p class="muted">Az előzetes adatpróba szerint a számcsoportok 1906-ban és 1917-ben alig, 1929-től egyre élesebben különülnek el térben (1936-ban pl. az 1-51/1-52-es csoport mintegy 90%-a az I–II. kerületben van). A központok kiépítésének évei és műszaki rendszere a posta- és távközléstörténeti szakirodalom alapján még kiegészítendő.</p>
+   <p class="muted">Források: a telefonkönyvek bevezető oldalai (FSZEK / Hungaricana), saját OCR és feldolgozás.</p>`;
+  map.getContainer().style.right='var(--rw)'; map.resize(); rszUpd();
+}
+/* --- Változások fül --- */
+let VCAGG='racs', VCUM='dom', UJ=null; try{ if(localStorage.getItem('hb-vcagg')==='utca') VCAGG='utca'; }catch(e){}
+const UJROV=['Pénzügy, iroda','Kereskedelem','Ipar','Élelmiszer','Egészségügy','Közlekedés','Kultúra','Lakás, magánzó'];
+const UJKAT=['#ffd27a','#7ee0c3','#ff8f6b','#c3e88d','#f5a3d0','#8ab4ff','#c792ea','#5f7aa8'];
+/* utcák jellege időben (105): utcánként és évenként domináns jelleg, vegyesség, csomósodás; változás két év között */
+let UF=null, UJIX=null;
+async function ujAdat(){ if(!UJ) UJ=await fetch('data/utca_jelleg.json').then(r=>r.json()); if(!UF) UF=await fetch('data/utca_folytonossag.json').then(r=>r.json()); if(!UJIX){ UJIX={}; UJ.features.forEach((f,i)=>UJIX[f.properties.utca]=i); } }
+function ujFolyt(nev,A,B){ const p=UF&&UF[A+'-'+B]; const x=p&&p[nev]; if(!x) return null; const n=(x.marad||0)+(x.kozel||0)+(x.tavol||0)+(x.nincs||0); return n>=10?{v:((x.marad||0)+(x.kozel||0))/n,n,marad:x.marad||0,kozel:x.kozel||0}:null; }
+/* az utca jellegének és folytonosságának összefoglalója (Változások-utca nézet és a főoldali utcakattintás közös blokkja) */
+function ujBlock(nev){
+  const i=UJIX&&UJIX[nev]; const K=UJ?UJ.kategoriak:[]; const hu=x=>x==null?'–':String(x).replace('.',',');
+  const bar=x=>`<div style="display:flex;height:10px;border-radius:3px;overflow:hidden;width:90px">${x.prof.map((q,k)=>q>0?`<i style="width:${100*q}%;background:${UJKAT[k]}"></i>`:'').join('')}</div>`;
+  let h='';
+  if(i!=null){ const e=UJ.features[i].properties.evek, ev=Object.keys(e);
+    h+=`<table class="vt"><tr><th>Év</th><th>Tétel</th><th>Profil</th><th>Domináns</th><th>Vegy.</th><th>Csom.</th><th>Vált.</th></tr>`+
+     ev.map(y=>{ const x=e[y]; return `<tr><td>${y}</td><td>${x.n}</td><td>${bar(x)}</td><td style="white-space:nowrap">${UJROV[x.dom]} ${Math.round(100*x.dom_ar)}%</td><td>${hu(x.vegy)}</td><td>${hu(x.csom)}</td><td>${x.valt!=null?hu(x.valt):'–'}</td></tr>`; }).join('')+`</table>`; }
+  const fp=UF?Object.keys(UF).map(k=>{ const [A,B]=k.split('-'); const f=ujFolyt(nev,A,B); return f?`<tr><td>${A} → ${B}</td><td>${f.n}</td><td>${Math.round(100*f.v)}%</td><td>${f.marad}</td><td>${f.kozel}</td></tr>`:''; }).join(''):'';
+  if(fp) h+=`<table class="vt" style="margin-top:6px"><tr><th>Folytonosság</th><th>Tétel</th><th>Megmaradt</th><th>ugyanott</th><th>1 km-en belül</th></tr>${fp}</table>`;
+  if(!h) return '';
+  return `<details open class="ujb"><summary><b>Az utca jellege és folytonossága, 1906–1950</b></summary><div style="overflow-x:auto">${h}</div><p class="muted">Profil: a 8 jelleg aránya (7 üzleti főcsoport + lakás, magánzó). Vegyesség: 0 = egynemű, 1 = teljesen vegyes. Csomósodás: az utca mentén szomszédos tételek azonos jellegű párjai a véletlenhez képest (1 = véletlen, > 1 = hasonló a hasonlóhoz). Változás: a profil eltérése az előző feldolgozott évtől (0–1). Folytonosság: a korábbi év előfizetői közül hányan vannak meg a későbbiben ugyanott vagy 1 km-en belül. Utcánként és évenként legalább 10 tétel.</p></details>`;
+}
+async function ujLoad(){
+  await ujAdat(); if(map.getSource('uj')) return;
+  map.addSource('uj',{type:'geojson',data:UJ});
+  map.addLayer({id:'uj',type:'line',source:'uj',layout:{'line-cap':'round','line-join':'round',visibility:'none'},paint:{'line-color':'#ccc','line-width':['interpolate',['linear'],['zoom'],11,2,16,8],'line-opacity':.95}},'ker');
+  map.addLayer({id:'uj-hl',type:'line',source:'uj',filter:['==',['id'],-1],layout:{'line-cap':'round',visibility:'none'},paint:{'line-color':'#222','line-width':['interpolate',['linear'],['zoom'],11,6,16,14],'line-opacity':.3}},'uj');
+  map.on('mousemove','uj',e=>{ map.setFilter('uj-hl',['==',['id'],e.features[0].id]); map.getCanvas().style.cursor='pointer'; });
+  map.on('mouseleave','uj',()=>{ map.setFilter('uj-hl',['==',['id'],-1]); map.getCanvas().style.cursor=''; });
+  map.on('click','uj',e=>{ if(VIEW==='valtozasok') ujInfo(e.features[0].id); });
+}
+function ujHell(a,b){ let s=0; for(let i=0;i<a.length;i++){ const d=Math.sqrt(a[i])-Math.sqrt(b[i]); s+=d*d; } return Math.sqrt(s/2); }
+function ujPaint(){
+  const [A,B]=VCPAR, hu=x=>String(x).replace('.',','), K=UJ.kategoriak;
+  UJ.features.forEach(f=>{ const e=f.properties.evek, a=e[A], b=e[B]; let v=null;
+    if(VCUM==='dom') v=b?b.dom:null;
+    else if(VCUM==='valt') v=a&&b?ujHell(a.prof,b.prof):null;
+    else if(VCUM==='vegy') v=a&&b?b.vegy-a.vegy:null;
+    else if(VCUM==='csom') v=b&&b.csom!=null?b.csom:null;
+    else if(VCUM==='folyt'){ const q=ujFolyt(f.properties.utca,A,B); v=q?100*q.v:null; }
+    f.properties.v=v==null?-999:v; f.properties.nv=v==null?1:0; });
+  map.getSource('uj').setData(UJ);
+  let e, items, lab;
+  if(VCUM==='dom'){ e=['match',['get','v']]; UJKAT.forEach((c,i)=>e.push(i,c)); e.push('#999'); items=UJKAT.map((c,i)=>[c,i<7?MAKRO[i].nev:UJROV[7]]); lab=`Domináns jelleg, ${B}`; }
+  else if(VCUM==='folyt'){ const st=[5,10,15,20,30,40]; e=['step',['get','v'],SEQ[0]]; st.forEach((t,i)=>e.push(t,SEQ[i+1]));
+    items=SEQ.map((c,i)=>[c,i===0?'< 5%':i===SEQ.length-1?'≥ 40%':`${st[i-1]}–${st[i]}%`]); lab=`Folytonosság ${A} → ${B}: a ${A}-es előfizetők közül ${B}-ben is megvan (ugyanott vagy 1 km-en belül)`; }
+  else { const st=VCUM==='valt'?[0.1,0.2,0.3,0.4,0.5,0.6]:VCUM==='vegy'?[-0.3,-0.15,-0.05,0.05,0.15,0.3]:[0.6,0.8,0.95,1.05,1.25,1.6];
+    const pal=VCUM==='valt'?SEQ:VCUM==='vegy'?DIV:[...DIV].reverse(); e=['step',['get','v'],pal[0]]; st.forEach((t,i)=>e.push(t,pal[i+1]));
+    const fm=VCUM==='vegy'?(x=>(x>0?'+':'')+hu(x)):(x=>hu(x)); items=pal.map((c,i)=>[c,i===0?`< ${fm(st[0])}`:i===pal.length-1?`≥ ${fm(st[st.length-1])}`:`${fm(st[i-1])} – ${fm(st[i])}`]);
+    lab=VCUM==='valt'?`Jelleg-változás ${A} → ${B} (0 = azonos profil, 1 = teljesen más)`:VCUM==='vegy'?`Vegyesség változása ${A} → ${B} (+ = vegyesebb lett)`:`Csomósodás az utcán belül, ${B} (1 = véletlen, > 1 = hasonló a hasonlóhoz)`; }
+  map.setPaintProperty('uj','line-color',['case',['==',['get','nv'],1],'rgba(150,150,150,.25)',e]);
+  const l=document.getElementById('mleg'); l.style.display='block';
+  l.innerHTML=`<b>${lab}</b><div class="muted" style="margin:2px 0 4px">utcák, legalább 10 tétel évenként · szürke: nincs adat</div>`+items.map(([c,t])=>`<div class="chk"><span class="sw" style="background:${c}"></span>${esc(t)}</div>`).join('');
+}
+function ujInfo(id){
+  const p=UJ.features[id].properties;
+  openWin(esc(p.utca),`utcaszintű jelleg · geometria: ${esc(p.geom)}`,ujBlock(p.utca));
+  document.getElementById('win').style.right='calc(var(--rw) + 16px)';
+}
+const DIV=['#2b6cb0','#6f9fd0','#b7cde6','#e6e2da','#f3c79a','#e48a4a','#b8501b'];   // csökkenés – stabil – növekedés
+const SEQ=['#f3efe6','#d9e4f0','#b0c9e2','#7fa6cf','#4f7fb6','#2a5a96','#173c70'];
+const vcNev=g=>g===MAKRO.length-1?'Besorolatlan (főként lakás)':MAKRO[g].nev.split(/[,(]/)[0].trim();
+function vcPairs(){ const s=[...VCSEL].sort((a,b)=>a-b); const p=[]; for(let i=0;i+1<s.length;i++) p.push([s[i],s[i+1]]); if(s.length>2) p.push([s[0],s[s.length-1]]); return p; }
+function vcValue(r,A,B){
+  const a=r[A], b=r[B]; if(!a||!b) return null;
+  if(VCMET==='n'){ if(a.n+b.n<10) return null; const sa=(a.n+0.5)/IR.osszes[A], sb=(b.n+0.5)/IR.osszes[B]; return Math.log2(sb/sa); }
+  if(VCMET==='m'){ if(a.n<10||b.n<10) return null; return 100*(b.m[VCGRP]/b.n-a.m[VCGRP]/a.n); }
+  return null;
+}
+function vcFolyt(k,A,B){ const p=IR.parok[A+'-'+B]; if(!p) return null; const x=(p['ki'+VCKI]||p.ki)[k]; if(!x) return null; const n=(x.marad||0)+(x.kozel||0)+(x.tavol||0)+(x.nincs||0); if(n<10) return null; return 100*((x.marad||0)+(x.kozel||0))/n; }
+function vcSteps(){ return VCMET==='n'?[-1.5,-0.75,-0.25,0.25,0.75,1.5]:VCMET==='m'?[-15,-7,-2,2,7,15]:[5,10,15,20,30,40]; }
+function vcPaint(){
+  if(!map.getSource('vc')) return;
+  const [A,B]=VCPAR; const st=vcSteps(); const pal=VCMET==='f'?SEQ:DIV;
+  IR.cellak.features.forEach(f=>{ const v=VCMET==='f'?vcFolyt(f.properties.k,A,B):vcValue(f.properties.r,A,B); f.properties.v=v==null?-999:v; f.properties.nv=v==null?1:0; });
+  map.getSource('vc').setData(IR.cellak);
+  const e=['step',['get','v'],pal[0]]; st.forEach((t,i)=>e.push(t,pal[i+1]));
+  map.setPaintProperty('vc','fill-color',['case',['==',['get','nv'],1],'rgba(0,0,0,0)',e]);
+  const hu=x=>String(x).replace('.',',');
+  const fmt=VCMET==='n'?(x=>hu((x>0?'×':'÷')+Math.pow(2,Math.abs(x)).toFixed(1))):VCMET==='m'?(x=>(x>0?'+':'')+hu(x)+' %-pont'):(x=>x+'%');
+  const SZO=VCMET==='f'?['nagyon kevesen maradtak','','','','','','sokan maradtak']:['erősen csökkent','csökkent','kissé csökkent','nagyjából változatlan','kissé nőtt','nőtt','erősen nőtt'];
+  const lab=VCMET==='n'?'A cella súlya a város előfizetői között':VCMET==='m'?`„${vcNev(VCGRP)}” aránya a cellában: változás`:`A ${A}-es ${VCKI==='_lak'?'lakás-előfizetők':VCKI==='_ceg'?'cégek, szakmák':'előfizetők'} közül ${B}-ben is megtalálható, 1 km-en belül`;
+  const _vl=document.getElementById('mleg'); _vl.style.display='block'; _vl.innerHTML=`<b>${lab}</b><div class="muted" style="margin:2px 0 4px">${A} → ${B}</div>`+pal.map((c,i)=>`<div class="chk"><span class="sw" style="background:${c}"></span>${SZO[i]?`<span style="min-width:118px;display:inline-block">${SZO[i]}</span>`:''}<span class="muted">${i==0?'< '+fmt(st[0]):i==pal.length-1?'≥ '+fmt(st[i-1]):fmt(st[i-1])+' – '+fmt(st[i])}</span></div>`).join('')+`<div class="chk"><span class="sw" style="background:transparent;border:1px dashed #b9b2a5"></span>kevés adat (n &lt; 10)</div>`;
+}
+function vcCell(f){
+  const p=f.properties, r=typeof p.r==='string'?JSON.parse(p.r):p.r, s=[...VCSEL].sort((a,b)=>a-b);
+  const row=(lab,fn)=>`<tr><td>${lab}</td>${s.map(ev=>`<td>${fn(r[ev]||{n:0,m:[]},ev)}</td>`).join('')}</tr>`;
+  let h=`<table class="vt"><tr><th></th>${s.map(ev=>`<th>${ev}</th>`).join('')}</tr>`+
+    row('Előfizető',x=>x.n.toLocaleString('hu-HU'))+row('Részesedés (‰)',(x,ev)=>(1000*x.n/IR.osszes[ev]).toFixed(1));
+  MAKRO.forEach((m,g)=>{ h+=row(`<span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${m.szin}"></span> ${vcNev(g)}`,x=>x.n?Math.round(100*(x.m[g]||0)/x.n)+'%':'–'); });
+  h+='</table>';
+  Object.entries(IR.parok).forEach(([k,v])=>{ const x=v.ki[p.k]; if(!x) return; const n=(x.marad||0)+(x.kozel||0)+(x.tavol||0)+(x.nincs||0); const [A,B]=k.split('-');
+    h+=`<h4>Folytonosság ${A} → ${B}</h4><div class="bar"><span style="width:210px">ugyanott (≤ 100 m)</span><span class="n">${x.marad||0}</span></div><div class="bar"><span style="width:210px">közelben (100 m – 1 km)</span><span class="n">${x.kozel||0}</span></div><div class="bar"><span style="width:210px">távolabb (névegyezés, bizonytalan)</span><span class="n">${x.tavol||0}</span></div><div class="bar"><span style="width:210px">nem található ${B}-ben</span><span class="n">${x.nincs||0}</span></div><p class="muted">${n} ${A}-es előfizetőből; ${v.be[p.k]||0} ${B}-es előfizető ide költözött vagy itt maradt.</p>`; });
+  h+=`<p class="muted">Az ágazati arányok egységes, foglalkozásnévből becsült besorolással készültek minden évre (a ${s.join(', ')} rétegek így összevethetők).</p>`;
+  openWin(`${IRM} m-es cella`,`${s.join(' · ')} · kattints a térképen másik cellára`,h);
+  document.getElementById('win').style.right='calc(var(--rw) + 16px)';
+}
+async function viewValt(){
+  base(true); setVis(['pts','pts-glow','pts-hl','utca-hit','utca-hl','utca-hl-glow','utca-sel','utca-base','cell','cell-line','cell-shadow'],false);
+  await irLoad(); await ujLoad();
+  if(!map.getSource('vc')){
+    map.addSource('vc',{type:'geojson',data:IR.cellak});
+    map.addLayer({id:'vc',type:'fill',source:'vc',paint:{'fill-color':'#ccc','fill-opacity':['case',['boolean',['feature-state','hover'],false],1,.88]}},'ker');
+    map.addLayer({id:'vc-line',type:'line',source:'vc',paint:{'line-color':'#fff','line-width':.8}},'ker');
+    let hv=null;
+    map.on('mousemove','vc',e=>{ if(hv!==null) map.setFeatureState({source:'vc',id:hv},{hover:false}); hv=e.features[0].id; map.setFeatureState({source:'vc',id:hv},{hover:true}); map.getCanvas().style.cursor='pointer'; });
+    map.on('mouseleave','vc',()=>{ if(hv!==null) map.setFeatureState({source:'vc',id:hv},{hover:false}); hv=null; map.getCanvas().style.cursor=''; });
+    map.on('click','vc',e=>{ if(VIEW==='valtozasok') vcCell(e.features[0]); });
+  }
+  setVis(['vc','vc-line'],true);
+  const ctrl=()=>{
+    const evek=IR.retegek.map(r=>r.ev).sort((a,b)=>a-b); VCSEL=new Set(evek);
+    if(!VCPAR||!evek.includes(VCPAR[0])||!evek.includes(VCPAR[1])||VCPAR[0]>=VCPAR[1]) VCPAR=[evek[0],evek[evek.length-1]];
+    const folyt=VCPAR&&IR.parok[VCPAR[0]+'-'+VCPAR[1]];
+    if(VCMET==='f'&&!folyt) VCMET='n';
+    const opt=(sel,ki)=>evek.map(e=>`<option value="${e}" ${e===sel?'selected':''} ${ki(e)?'disabled':''}>${e}</option>`).join('');
+    const aggHtml=`<div class="sect"><h3>Rácsháló</h3><div class="racs">${RACSOK.map(m=>`<button data-racs="${m}" class="${VCAGG==='racs'&&m===RACS?'on':''}">${m} m</button>`).join('')}<button data-vcu="1" class="${VCAGG==='utca'?'on':''}">utca</button></div><p class="muted" style="margin:6px 0 0">${VCAGG==='utca'?'Utcánként (mai utcanév szerint, így az átnevezett utca is egy egység): jelleg, vegyesség, csomósodás és ezek változása.':RACS===50?'50 m-en a legtöbb cellában kevés az előfizető (n < 10): ott a változás nem értelmezhető.':''}</p></div>`;
+    const umHtml=`<div class="sect"><h3>Utcamutató</h3>${[['dom','Domináns jelleg (felső év)'],['valt','Jelleg-változás alsó → felső év'],['vegy','Vegyesség változása (egyneműbb / vegyesebb lett)'],['csom','Csomósodás az utcán belül (felső év)'],['folyt','Folytonosság alsó → felső év (szomszédos kötetek és 1906 → 1950)']].map(([k,t])=>`<label class="chk"><input type="radio" name="vcum" value="${k}" ${VCUM===k?'checked':''}> ${t}</label>`).join('')}<p class="muted">Kattints egy utcára: évenkénti profil és mutatók. Legalább 10 házszámpontos tétel kell egy utca egy évéhez.</p></div>`;
+    document.getElementById('ctrl').innerHTML=aggHtml+`<div class="sect"><h3>Összevetett időhatárok</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+       <label class="muted" style="font-size:11.5px">Alsó<select id="vca" style="width:100%;margin-top:2px">${opt(VCPAR[0],e=>e>=VCPAR[1])}</select></label>
+       <label class="muted" style="font-size:11.5px">Felső<select id="vcb" style="width:100%;margin-top:2px">${opt(VCPAR[1],e=>e<=VCPAR[0])}</select></label></div>
+      <p class="muted" style="margin:6px 0 0">Bármely két feldolgozott kötet összevethető. A folytonosság mutató a szomszédos kötetekre és az 1906 → 1950 párra számolt.</p></div>
+     ${VCAGG==='utca'?umHtml+'<div style="display:none">':''}<div class="sect"><h3>Mutató</h3>
+      <label class="chk"><input type="radio" name="vcm" value="n" ${VCMET==='n'?'checked':''}> Előfizetők részesedése (sűrűsödés / ritkulás)</label>
+      <label class="chk"><input type="radio" name="vcm" value="m" ${VCMET==='m'?'checked':''}> Ágazati főcsoport aránya</label>
+      <select id="vcg" style="margin:2px 0 6px 24px;width:calc(100% - 24px)" ${VCMET==='m'?'':'disabled'}>${MAKRO.map((m,i)=>`<option value="${i}" ${i===VCGRP?'selected':''}>${i===MAKRO.length-1?'Besorolatlan (főként lakás)':m.nev}</option>`).join('')}</select>
+      <label class="chk" style="${folyt?'':'opacity:.45'}"><input type="radio" name="vcm" value="f" ${VCMET==='f'?'checked':''} ${folyt?'':'disabled'}> Folytonosság (ugyanazok az előfizetők)</label>
+      <select id="vck" style="margin:2px 0 6px 24px;width:calc(100% - 24px)" ${VCMET==='f'?'':'disabled'}><option value="" ${VCKI===''?'selected':''}>mindenki</option><option value="_lak" ${VCKI==='_lak'?'selected':''}>lakók (besorolatlan, főként lakás)</option><option value="_ceg" ${VCKI==='_ceg'?'selected':''}>cégek és szakmák</option></select>
+      <p class="muted">A színek jelentése a térkép bal alsó sarkában. Kattints egy cellára: az összes kijelölt idősík adatai egy táblázatban.</p></div>${VCAGG==='utca'?'</div>':''}`;
+    document.querySelectorAll('#ctrl input[data-ev]').forEach(c=>c.onchange=()=>{ const ev=+c.dataset.ev; if(c.checked) VCSEL.add(ev); else if(VCSEL.size>2) VCSEL.delete(ev); else c.checked=true; ctrl(); brandUpd(); });
+    racsBind(()=>{ VCAGG='racs'; try{ localStorage.setItem('hb-vcagg','racs'); }catch(e){} viewValt(); });
+    document.querySelector('#ctrl [data-vcu]').onclick=()=>{ VCAGG='utca'; try{ localStorage.setItem('hb-vcagg','utca'); }catch(e){} viewValt(); };
+    document.querySelectorAll('input[name=vcum]').forEach(c=>c.onchange=()=>{ VCUM=c.value; ujPaint(); });
+    document.getElementById('vca').onchange=e=>{ VCPAR=[+e.target.value,VCPAR[1]]; ctrl(); brandUpd(); };
+    document.getElementById('vcb').onchange=e=>{ VCPAR=[VCPAR[0],+e.target.value]; ctrl(); brandUpd(); };
+    document.querySelectorAll('input[name=vcm]').forEach(c=>c.onchange=()=>{ VCMET=c.value; ctrl(); });
+    document.getElementById('vcg').onchange=e=>{ VCGRP=+e.target.value; vcPaint(); };
+    document.getElementById('vck').onchange=e=>{ VCKI=e.target.value; vcPaint(); };
+    setVis(['vc','vc-line'],VCAGG==='racs'); setVis(['uj','uj-hl'],VCAGG==='utca');
+    if(VCPAR){ if(VCAGG==='utca') ujPaint(); else vcPaint(); }
+  };
+  ctrl();
+  // városi összesítés minden rétegre
+  const s=IR.retegek.map(r=>r.ev), sum=(ev,g)=>IR.cellak.features.reduce((a,f)=>a+((f.properties.r[ev]||{m:[]}).m[g]||0),0);
+  const r=document.getElementById('res'); r.style.display='block';
+  r.innerHTML=`<h2>Változások</h2>
+   <p>A telefonkönyvek idősíkjainak összevetése ${IRM} m-es cellákban (a rácsméret a bal oldalon választható). Az összevetett alsó és felső időhatár a bal oldalon szabadon választható; egy cellára kattintva az összes kötet adatai látszanak.</p>
+   <h4>Mutatók</h4>
+   <ul><li><b>Előfizetők részesedése</b>: a cella hány ezreléke a város összes előfizetőjének az egyik és a másik évben. Mivel 1906-ban négyszer kevesebb előfizető volt, nem a darabszámot, hanem a részesedést hasonlítjuk össze: a narancs cellák súlya nőtt, a kékeké csökkent.</li>
+   <li><b>Ágazati főcsoport aránya</b>: a cella előfizetőin belüli arány változása százalékpontban.</li>
+   <li><b>Folytonosság</b>: a korábbi kötet előfizetői közül hányan találhatók meg a későbbiben is, ugyanott vagy 1 km-en belül.</li></ul>
+   <h4>Városi összesítés (főcsoportok aránya)</h4>
+   <table class="vt"><tr><th></th>${s.map(ev=>`<th>${ev}</th>`).join('')}</tr><tr><td>Előfizető</td>${s.map(ev=>`<td>${IR.osszes[ev].toLocaleString('hu-HU')}</td>`).join('')}</tr>
+   ${MAKRO.map((m,g)=>`<tr><td><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${m.szin}"></span> ${vcNev(g)}</td>${s.map(ev=>`<td>${Math.round(100*sum(ev,g)/IR.osszes[ev])}%</td>`).join('')}</tr>`).join('')}</table>
+   <h4>Folytonosság városi szinten</h4>
+   <p class="muted">A korábbi kötet előfizetőinek hány százaléka található meg a későbbiben ugyanott vagy 1 km-en belül.</p>
+   <table class="vt"><tr><th>Pár</th><th>mindenki</th><th>lakók</th><th>cégek, szakmák</th></tr>${Object.entries(IR.parok).map(([k,v])=>{ const o=v.osszes||{}; const f=d=>{ if(!d) return '–'; const n=Object.values(d).reduce((a,b)=>a+b,0); return n?Math.round(100*((d.marad||0)+(d.kozel||0))/n)+'%':'–'; };
+     return `<tr><td>${k.replace('-',' → ')}</td><td>${f(o.mind)}</td><td>${f(o.lak)}</td><td>${f(o.ceg)}</td></tr>`; }).join('')}</table>
+   <p class="muted">Az 1936 utáni, saját OCR-rel feldolgozott kötetek névhibái miatt e párok folytonossága alulbecsült (az 1948 → 1949 pár 21 hónapja alatt a valódi arány valószínűleg jóval magasabb). Az 1936 → 1948 pár mélypontja egybeesik a háború, a deportálások és az államosítások időszakával; egy része azonban szintén OCR-hatás.</p>
+   <h4>Utcák jellege időben (városi összesítés)</h4>
+   <p class="muted">Utcánként (mai név szerint), legalább 10 házszámpontos tétellel. A csomósodás és a negyedesedés 1 = véletlen; nagyobb érték = a hasonló jellegű előfizetők egymás mellé települnek (az utcán belül, illetve a 400 m-en belüli szomszéd utcák között). „Üzleti” = a lakás-előfizetők nélkül.</p>
+   <table class="vt"><tr><th></th>${Object.keys(UJ.varos).map(e=>`<th>${e}</th>`).join('')}</tr>
+   ${[['utca','Utca'],['vegyesseg','Vegyesség'],['csomosodas','Csomósodás'],['csomosodas_uzleti','Csomósodás, üzleti'],['csomosodo_utca_arany','Csomósodó utcák (> 1,2)'],['negyedesedes','Negyedesedés'],['negyedesedes_uzleti','Negyedesedés, üzleti'],['lakas_arany','Lakás-előfizetők aránya']].map(([k,t])=>`<tr><td>${t}</td>${Object.values(UJ.varos).map(v=>`<td>${k==='utca'?v[k]:/arany/.test(k)?Math.round(100*v[k])+'%':String(v[k]).replace('.',',')}</td>`).join('')}</tr>`).join('')}</table>
+   <p class="muted">Olvasat: az utcán belüli csomósodás 1906-tól 1950-ig folyamatosan gyengül (az utcák belül egyre inkább „véletlen mozaikok”), a szomszédos utcák közti üzleti hasonlóság – a negyedesedés – viszont 1936-ig erősödik, és csak 1945 után esik vissza. A hasonló a hasonlóhoz tehát egyre kevésbé ház- és utcaszakasz-léptékben, egyre inkább negyed-léptékben érvényesül. Óvatosan: 1906-ban és 1917-ben kevesebb, főként belvárosi utca értékelhető; a saját OCR-es kötetekben (1936–1950) a névből becsült jelleg zajosabb, ami a mutatókat a véletlen felé húzza.</p>
+   <h4>Mire figyeljünk</h4>
+   <ul><li><b>Más társadalmi minta.</b> 1906-ban a telefon főként az üzleti élet, a hivatalok és a felső rétegek eszköze volt; 1929-re a polgári lakásokban is elterjedt. A változás tehát a telefon terjedését is mutatja, nem csak a város átalakulását.</li>
+   <li><b>Egységes ágazati besorolás.</b> Az 1906-os kötetnek nincs szaknévsora, ezért az ágazati arányok minden évre ugyanazzal, a foglalkozásnevekből dolgozó kulcsszavas besorolással készültek (a „Ipartopográfia” fül 1929-es szaknévsori besorolásától eltérhetnek). A besorolatlan tételek főként magánlakások.</li>
+   <li><b>Folytonosság.</b> Az összekötés név alapján készült; a „távolabb” kategóriában névrokonok is lehetnek, ezért a térkép csak az 1 km-en belüli egyezéseket számolja.</li>
+   <li><b>Helyek.</b> Az 1906-os címek 92%-a került térképre (82% házszámra), a régi utcanevek feloldásával (Budapest Időgép 1908; a belső Kerepesi út = a mai Rákóczi út).</li></ul>
+   <p class="muted">Források: telefonkönyvek 1906. november és 1929. május (FSZEK / Hungaricana); saját feldolgozás.</p>`;
+  map.getContainer().style.right='var(--rw)'; map.resize(); rszUpd();
+}
+
+/* ---------- Claude-értelmezés (061) ---------- */
+// A lap a néző saját Claude-fiókján kérdezi Claude-ot ("sample" képesség). Ha a képesség nem érhető el
+// (pl. a lap nem claude.ai-on fut), a gombok és a panel rejtve maradnak, a lap ugyanúgy működik.
+let SAMPLE=null, AI_SEL=null, AI_CHAT=[], AI_CTRL=null, AI_BUSY=false;
+const AI_KONTEXTUS=`Te a „Halló, Budapest!” várostörténeti webGIS-böngésző beépített értelmező segédje vagy (készítő: Ferenczi László, Univerzita Karlova, Ústav pro archeologii; PRIMUS/24/SSH/012).
+A kutatás a két világháború közti Budapest várostopográfiáját vizsgálja („Frisnyák-féle” urbánus topo-szociológia): ipartopográfia, háztulajdon, cég- és tulajdonosi hálózatok, utcatipológia, kerülethatárokon átnyúló mintázatok.
+
+FORRÁSOK ÉS KORLÁTOK
+- Budapesti távbeszélő-névsor 1929. május (36 991 tétel; betűrendes rész + szaknévsor). Csak a telefonelőfizetőket mutatja: a lakosság tehetősebb, üzleti rétegét; a munkásnegyedek alulreprezentáltak. Az ágazati besorolás a szaknévsor rovataiból készült (21 ágazat); a szaknévsorban nem szereplők többsége lakás.
+- Budapesti ingatlanok címtára 1933 (28 632 ingatlan, I–X. kerület): tulajdonostípus, helyben lakás, emeletszám, bérjövedelem (a címtár szerinti évi bérjövedelem pengőben). 96% házszámra vagy utcára geokódolva; a pontok kb. 50–150 m pontosak. A honlapon csak 500 m-es cellákba összesítve (legalább 5 ingatlan/cella).
+- BFL közjegyzői okiratok 1925–1935 (1 076 okirat, Hungaricana) – cégjegyzők, cégek; a cégek székhelye 507-ből 227-nél azonosított (telefonkönyv). Ez célzott minta, nem teljes cégjegyzék.
+- Kerülethatárok: az 1929-es kerületek becsült (Voronoi-alapú) határai.
+- Nullmodellek: a „véletlen” arányok és várható értékek véletlen párosításból (2000 permutáció) vagy kerületen belüli permutációból származnak. Kis elemszámnál (n < 30) a különbség bizonytalan.
+ADATVÉDELEM: személyekről csak azt mondhatod, ami az adatszeletben szerepel (a nevek csak telefonkönyvben ≥ 0,95 bizonyossággal azonosított cégjegyzőké). Ne találgass személyek lakóhelyéről, vallásáról, származásáról, sorsáról.
+
+HOGYAN VÁLASZOLJ
+- Magyarul, tárgyszerűen, kb. 150–280 szóban, rövid bekezdésekben vagy pontokban, ezekkel a címkékkel: **Megfigyelés** (mit mutatnak a számok, összevetve a kerületi/városi szinttel) · **Lehetséges értelmezés** (várostörténeti magyarázatok, feltevésként jelölve) · **Óvatosság** (forráshiány, kis elemszám, geokódolás, reprezentativitás) · **Továbbvizsgálható** (1–2 konkrét kérdés vagy összevetés a honlap rétegeivel).
+- Számot csak az adatszeletből vagy az eszközök (tools) eredményéből közölj; ha összevetés kell, hívd meg az eszközöket. Ne találj ki adatot. Ha az adat kevés, mondd ki.
+- Történeti háttértudást (pl. városrész jellege, iparágak, intézmények) használhatsz, de jelöld, hogy az nem a honlap adataiból jön.`;
+
+function aiInit(tries=0){
+  if(!window.claude || typeof window.claude.use!=='function'){ if(tries<15) setTimeout(()=>aiInit(tries+1),200); return; }
+  window.claude.use('sample').then(s=>{ if(!s) return; SAMPLE=s; document.body.classList.add('ai-on'); aiMountAsk(); }).catch(()=>{});
+}
+/* --- segédfüggvények --- */
+function aiPip(x,y,poly){ let ins=false; for(const ring of poly){ for(let i=0,j=ring.length-1;i<ring.length;j=i++){ const [xi,yi]=ring[i],[xj,yj]=ring[j]; if(((yi>y)!==(yj>y)) && (x<(xj-xi)*(y-yi)/(yj-yi)+xi)) ins=!ins; } } return ins; }
+function aiKer(x,y){ if(!kerData) return null; for(const f of kerData.features){ const g=f.geometry; const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates; if(polys.some(p=>aiPip(x,y,p))) return f.properties.kerulet_1929; }
+  let best=null,bd=1e9; kerData.features.forEach(f=>{ const g=f.geometry; (g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(p=>p[0].forEach(([vx,vy])=>{ const d=(vx-x)**2+((vy-y)*1.48)**2; if(d<bd){bd=d;best=f.properties.kerulet_1929;} })); }); return best; }
+function aiCentroid(f){ const r=f.geometry.type==='Polygon'?f.geometry.coordinates[0]:f.geometry.coordinates[0][0]; let x=0,y=0; r.forEach(p=>{x+=p[0];y+=p[1];}); return [x/r.length,y/r.length]; }
+const aiR=(v,d=1)=>v==null||isNaN(v)?null:Math.round(v*10**d)/10**d;
+const HAZ_K=['ber','ceg','kozt','uo','tars','em','villa','magan','telek','no'];
+function aiHazNum(p,k){ const v=p[k]; return v==null||v==='null'?null:+v; }
+function aiHazKer(){ if(!HAZ) return null; if(HAZ._ker) return HAZ._ker; HAZ.features.forEach(f=>{ const [x,y]=aiCentroid(f); f.properties._ker=aiKer(x,y); }); HAZ._ker=true; return true; }
+function aiStat(vals){ vals=vals.filter(v=>v!=null).sort((a,b)=>a-b); if(!vals.length) return null; const m=vals.reduce((a,b)=>a+b,0)/vals.length; return {cellak:vals.length, atlag:aiR(m), median:aiR(vals[Math.floor(vals.length/2)]), min:aiR(vals[0]), max:aiR(vals[vals.length-1])}; }
+function aiHazCella(id){
+  if(!HAZ) return {hiba:'A háztulajdon-réteg még nincs betöltve: nyisd meg a Háztulajdon fület.'}; aiHazKer();
+  const f=HAZ.features.find(x=>x.properties.id===id); if(!f) return {hiba:'nincs ilyen cella'};
+  const p=f.properties, ker=p._ker, out={cella:id, kerulet:ker, ingatlanok:p.n, kozeppont:aiCentroid(f).map(v=>aiR(v,4)), mutatok:{}, kerulet_atlag:{}, varosi_atlag:{}, percentilis_a_varosban:{}};
+  HAZ_K.forEach(k=>{ const v=aiHazNum(p,k); out.mutatok[k]=aiR(v);
+    const all=HAZ.features.map(g=>aiHazNum(g.properties,k)).filter(v=>v!=null);
+    const kk=HAZ.features.filter(g=>g.properties._ker===ker).map(g=>aiHazNum(g.properties,k));
+    out.kerulet_atlag[k]=aiStat(kk)?.median??null; out.varosi_atlag[k]=aiStat(all)?.median??null;
+    if(v!=null) out.percentilis_a_varosban[k]=Math.round(100*all.filter(a=>a<=v).length/all.length); });
+  out.mutato_jelentes=aiHazJel(); return out;
+}
+function aiHazJel(){ const o={}; Object.entries(HAZ_MUTATO).forEach(([k,m])=>o[k]=m.nev); o.magan='Magánszemélyek, házaspárok, tulajdonostársak (%)'; o.telek='Beépítetlen telek (%)'; o.no='Nő tulajdonos a magántulajdonban (%)'; o.megjegyzes='A kerületi és városi érték a cellák mediánja.'; return o; }
+function aiFirm(id){
+  if(!CGEO) return {hiba:'A cégréteg még nincs betöltve: nyisd meg a Céghálók fület.'};
+  const f=CGEO.cegek.features.find(x=>x.properties.id===id); if(!f) return {hiba:'nincs ilyen cég'};
+  const p=f.properties, [x,y]=f.geometry.coordinates;
+  const ff=CGEO.elek.features.filter(l=>l.properties.t==='ff'&&(l.properties.a===id||l.properties.b===id)).map(l=>{ const j=l.properties.a===id?l.properties.b:l.properties.a; const q=CGEO.cegek.features[j]; return {ceg:q.properties.nev, id:j, kerulet:aiKer(...q.geometry.coordinates), km:l.properties.km, reteg:l.properties.r, kozos_cegjegyzo:l.properties.w}; });
+  const fh=CGEO.elek.features.filter(l=>l.properties.t==='fh'&&l.properties.a===id).map(l=>({km:l.properties.km, reteg:l.properties.r}));
+  const hz={}; CGEO.hazak.features.filter(h=>h.properties.a===id).forEach(h=>hz[h.properties.ker||'?']=(hz[h.properties.ker||'?']||0)+1);
+  return {ceg:p.nev, id, szekhely_kerulete:aiKer(x,y), ismert_cegjegyzok:p.jz, hazak_szama_1933:p.hz, hazak_keruletenkent:hz, cegjegyzok_telefonkonyvben_azonositva:p.szem||null, osszefonodasok_kozos_cegjegyzovel:ff, sajat_hazak_tavolsaga:fh, retegek_jelentese:'helyi ≤ 1 km, kerületi 1–3 km, városi > 3 km (légvonal a székhelytől)'};
+}
+function aiRetegek(){ if(!CGEO) return {hiba:'nincs betöltve'}; const o={}; Object.entries(CGEO.retegek).forEach(([t,R])=>{ const tot=Object.values(R.megfigyelt).reduce((a,b)=>a+b,0); o[t==='ff'?'ceg_ceg':'ceg_haz']={kapcsolatok:tot, megfigyelt_arany:Object.fromEntries(Object.entries(R.megfigyelt).map(([k,v])=>[k,aiR(v/tot,3)])), veletlen_parositasbol_vart_arany:R.vart_arany}; }); return o; }
+const AI_ROM=/^\s*(X|IX|VIII|VII|VI|V|IV|III|II|I)\./;
+function aiElofKer(ker){
+  if(!D) return {hiba:'nincs betöltve'};
+  const by={}; D.tetelek.forEach(t=>{ const m=(t[4]||'').match(AI_ROM); const k=m?m[1]:'?'; if(ker && k!==ker) return; const a=t[6]>=0?AG[t[6]]:'Szaknévsorban nem szereplő (főként lakás)'; (by[k]=by[k]||{osszes:0,agazatok:{}}); by[k].osszes++; by[k].agazatok[a]=(by[k].agazatok[a]||0)+1; });
+  Object.values(by).forEach(v=>{ v.agazatok=Object.fromEntries(Object.entries(v.agazatok).sort((a,b)=>b[1]-a[1])); });
+  return {forras:'telefonkönyv 1929, kerület a címből', keruletek:by};
+}
+const AI_TOOLS=[
+  {name:'haz_cella', description:'Egy 500 m-es háztulajdon-cella (1933) összes mutatója, a kerületi és a városi mediánnal és a városi percentilissel.', inputSchema:{type:'object',properties:{id:{type:'integer'}},required:['id']}, execute:i=>aiHazCella(+i.id)},
+  {name:'haz_kerulet_osszevetes', description:'Egy háztulajdon-mutató eloszlása kerületenként (cellák átlaga, mediánja, min., max.). Mutatók: ber, ceg, kozt, uo, tars, em, villa, magan, telek, no.', inputSchema:{type:'object',properties:{mutato:{type:'string'}},required:['mutato']}, execute:i=>{ if(!HAZ) return {hiba:'A Háztulajdon fül még nincs betöltve.'}; aiHazKer(); const k=i.mutato; if(!HAZ_K.includes(k)) throw new Error('ismeretlen mutató'); const by={}; HAZ.features.forEach(f=>{(by[f.properties._ker||'?']=by[f.properties._ker||'?']||[]).push(aiHazNum(f.properties,k));}); const o={}; Object.keys(by).sort().forEach(x=>o[x]=aiStat(by[x])); return {mutato:aiHazJel()[k], keruletek:o, varos:aiStat(HAZ.features.map(f=>aiHazNum(f.properties,k)))}; }},
+  {name:'haz_rangsor', description:'A legmagasabb vagy legalacsonyabb értékű háztulajdon-cellák egy mutató szerint (legalább 5 ingatlan).', inputSchema:{type:'object',properties:{mutato:{type:'string'},irany:{type:'string',enum:['csokkeno','novekvo']},n:{type:'integer'}},required:['mutato']}, execute:i=>{ if(!HAZ) return {hiba:'A Háztulajdon fül még nincs betöltve.'}; aiHazKer(); const k=i.mutato, n=Math.min(+i.n||8,15); const a=HAZ.features.filter(f=>aiHazNum(f.properties,k)!=null).map(f=>({cella:f.properties.id, kerulet:f.properties._ker, ertek:aiR(aiHazNum(f.properties,k)), ingatlanok:f.properties.n})); a.sort((x,y)=>i.irany==='novekvo'?x.ertek-y.ertek:y.ertek-x.ertek); return a.slice(0,n); }},
+  {name:'ceg_keres', description:'Cégek keresése névrészlet alapján a térképen lokalizált cégek között (id, cégjegyzők, házak, összefonódások száma).', inputSchema:{type:'object',properties:{q:{type:'string'}},required:['q']}, execute:i=>{ if(!CGEO) return {hiba:'A Céghálók fül még nincs betöltve.'}; const q=fold(i.q); return CGEO.cegek.features.filter(f=>f.properties.nf.includes(q)&&f.properties.nev!=='egyéni cég').slice(0,10).map(f=>({id:f.properties.id, ceg:f.properties.nev, cegjegyzok:f.properties.jz, hazak:f.properties.hz, osszefonodasok:f.properties.ff})); }},
+  {name:'ceg_adat', description:'Egy lokalizált cég adatai: székhely kerülete, házai kerületenként, közös cégjegyzős partnerei távolsággal és távolsági réteggel.', inputSchema:{type:'object',properties:{id:{type:'integer'}},required:['id']}, execute:i=>aiFirm(+i.id)},
+  {name:'kapcsolatretegek', description:'A cég–cég és a cég–ház kapcsolatok megoszlása távolsági rétegek szerint, a véletlen párosításból várt arányokkal.', inputSchema:{type:'object',properties:{}}, execute:()=>aiRetegek()},
+  {name:'elofizetok_keruletenkent', description:'Az 1929-es telefonelőfizetők száma ágazatonként kerületenként (opcionálisan egy kerületre szűkítve, pl. "VIII").', inputSchema:{type:'object',properties:{kerulet:{type:'string'}}}, execute:i=>aiElofKer(i.kerulet||null)}
+];
+/* --- panel --- */
+function aiEnsurePanel(){
+  let p=document.getElementById('ai'); if(p) return p;
+  p=document.createElement('div'); p.id='ai';
+  p.innerHTML=`<header><b>✦ MI alapú adatértelmezés</b><span class="muted" id="aisub"></span><button class="x" id="aix" aria-label="Bezárás">×</button></header>
+   <div id="aibody"></div><div id="aiforr" class="muted"></div>
+   <form id="aiform"><input id="aiq" placeholder="Kérdezz az adatról…" autocomplete="off"><button class="b" id="aigo">Küldés</button></form>
+   <div class="muted" id="aifoot">A válaszokat egy nagy nyelvi modell (Anthropic Claude) készíti a lap nyilvános, összesített adataiból, a saját claude.ai-fiókod terhére; tévedhet – a számokat ellenőrizd a térképen. <a href="#" id="aicopy">Másolás</a> · <a href="#" id="ainew">Új beszélgetés</a></div>`;
+  document.body.appendChild(p);
+  p.querySelector('#aix').onclick=()=>{ if(AI_CTRL) AI_CTRL.abort(); p.style.display='none'; };
+  p.querySelector('#aiform').onsubmit=e=>{ e.preventDefault(); const q=p.querySelector('#aiq').value.trim(); if(q){ p.querySelector('#aiq').value=''; aiAsk(q); } };
+  p.querySelector('#aicopy').onclick=e=>{ e.preventDefault(); const t=[...p.querySelectorAll('.aimsg')].map(d=>d.innerText).join('\n\n')+'\n\n'+p.querySelector('#aiforr').innerText; navigator.clipboard?.writeText(t); };
+  p.querySelector('#ainew').onclick=e=>{ e.preventDefault(); AI_CHAT=[]; p.querySelector('#aibody').innerHTML=''; p.querySelector('#aiforr').textContent=''; };
+  return p;
+}
+function aiMountAsk(){
+  const side=document.getElementById('side'); if(document.getElementById('aiask')) return;
+  const d=document.createElement('div'); d.id='aiask'; d.className='sect';
+  d.innerHTML=`<button class="b aiopen" style="width:100%">✦ Kérdezz az adatról (MI)</button>`;
+  side.insertBefore(d, side.querySelector('.credit'));
+  d.querySelector('button').onclick=()=>{ const p=aiEnsurePanel(); p.style.display='flex'; aiSub(); p.querySelector('#aiq').focus(); };
+}
+const AI_NEZET={varos:'„Éjszakai város”',ipartopografia:'Ipartopográfia',haztulajdon:'Háztulajdon 1933',cegek:'Céghálók',valtozasok:'Változások','torteneti-terkepek':'Történeti térképek',forrasok:'Feldolgozott források',modszer:'Módszer'};
+function aiSub(){ const s=document.getElementById('aisub'); if(s) s.textContent=AI_SEL?' · '+AI_SEL.cim:' · '+(AI_NEZET[VIEW]||VIEW); }
+function aiBtn(){ return SAMPLE?`<button class="b aibtn" type="button">✦ Értelmezd (MI)</button>`:''; }
+document.addEventListener('click',e=>{ if(e.target.closest('.aibtn')){ e.preventDefault(); e.stopPropagation(); aiInterpret(); } },true);
+function aiMd(s){ s=esc(s); s=s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-•]\s+(.+)$/gm,'<li>$1</li>'); s=s.replace(/(<li>.*?<\/li>\n?)+/gs,m=>'<ul>'+m.replace(/\n/g,'')+'</ul>'); return s.split(/\n{2,}/).map(x=>x.startsWith('<ul>')?x:'<p>'+x.replace(/\n/g,'<br>')+'</p>').join(''); }
+function aiSetSel(kind,cim,data,forras){ AI_SEL={kind,cim,data,forras}; }
+function aiInterpret(){
+  if(!AI_SEL) return; const p=aiEnsurePanel(); p.style.display='flex';
+  AI_CHAT=[]; p.querySelector('#aibody').innerHTML='';
+  const feladat={haz:'Értelmezd ezt az 500 m-es háztulajdon-cellát (1933): miben tér el a kerületétől és a várostól, és mit jelezhet ez a terület társadalmi-gazdasági jellegéről?',
+    ipar:'Értelmezd ezt az ipartopográfiai cellát (telefonkönyv 1929): milyen gazdasági profil rajzolódik ki, és hogyan illeszkedik a cellatípusba?',
+    ceg:'Értelmezd ennek a cégnek a helyét a cég- és tulajdonhálóban és a térben: helyi vagy városi léptékű kapcsolatai vannak-e, és mit jelezhet ez?',
+    net:'Értelmezd a hálózatban kijelölt csomópontot és közvetlen környezetét: milyen szerepet tölt be (összekötő, holding, perifériás), és mit jelezhet ez?'}[AI_SEL.kind];
+  aiAsk(feladat, true);
+}
+async function aiAsk(q, auto){
+  if(!SAMPLE||AI_BUSY) return; const p=aiEnsurePanel(); aiSub();
+  const body=p.querySelector('#aibody');
+  const u=document.createElement('div'); u.className='aiq'; u.textContent=q; body.appendChild(u);
+  const a=document.createElement('div'); a.className='aimsg'; a.innerHTML='<span class="muted">Az MI dolgozik…</span>'; body.appendChild(a); body.scrollTop=body.scrollHeight;
+  let content=q;
+  if(!AI_CHAT.length){
+    content=AI_KONTEXTUS+`\n\nAKTUÁLIS NÉZET: ${VIEW}`+(AI_SEL?`\nKIJELÖLT ADATSZELET (${AI_SEL.cim}):\n`+JSON.stringify(AI_SEL.data):'\nNincs kijelölt adatszelet; használd az eszközöket.')+`\n\nFELADAT / KÉRDÉS: ${q}`;
+  }
+  AI_CHAT.push({role:'user',content});
+  p.querySelector('#aiforr').textContent=AI_SEL?`Adatszelet: ${AI_SEL.forras} · Halló, Budapest! (${new Date().toISOString().slice(0,10)})`:'Adatszelet: a lap nyilvános összesítései (eszközhívásokkal)';
+  AI_BUSY=true; p.querySelector('#aigo').disabled=true; AI_CTRL=new AbortController();
+  try{
+    const r=await SAMPLE(AI_CHAT,{tools:AI_TOOLS, modelTier:'default', cache:false, signal:AI_CTRL.signal, onText:({text})=>{ a.innerHTML=aiMd(text); body.scrollTop=body.scrollHeight; }});
+    a.innerHTML=aiMd(r.text)+(r.truncated?'<p class="muted">(A válasz csonka.)</p>':''); AI_CHAT.push({role:'assistant',content:r.text});
+  }catch(err){
+    AI_CHAT.pop();
+    if(err&&err.code==='not_granted'){ a.innerHTML='<p class="muted">Az MI alapú értelmezéshez engedély kell; enélkül a lap többi része változatlanul használható.</p>'; }
+    else if(err&&err.code==='rate_limited'){ a.innerHTML='<p class="muted">Most túl sok kérés érkezett; próbáld újra egy kis idő múlva.</p>'; }
+    else if(err&&err.name==='AbortError'){ a.innerHTML='<p class="muted">Megszakítva.</p>'; }
+    else a.innerHTML='<p class="muted">Nem sikerült választ kapni'+(err&&err.message?': '+esc(err.message):'')+'.</p>'+(err&&err.text?aiMd(err.text):'');
+  }finally{ AI_BUSY=false; p.querySelector('#aigo').disabled=false; AI_CTRL=null; }
+}
+aiInit();
+/* PDF-letöltés: a claude.ai-nézőben a „downloads” képességen át, máshol (pl. GitHub Pages) sima letöltőlinkként */
+let DLCAP=null; if(window.claude&&window.claude.use) window.claude.use('downloads').then(d=>{DLCAP=d;}).catch(()=>{});
+document.addEventListener('click',async e=>{ const a=e.target.closest('a[download]'); if(!a||!DLCAP) return; e.preventDefault();
+  try{ const b=await fetch(a.getAttribute('href')).then(r=>r.blob()); await DLCAP.save({filename:a.getAttribute('href').split('/').pop(),data:b}); }catch(err){ console.warn('letöltés',err); } },true);
+
+
+// bal panel: menü / vezérlők határa húzható; tömör menü kapcsoló
+document.addEventListener('DOMContentLoaded',()=>{
+  const R=document.documentElement, sp=document.getElementById('nsplit'), nav=document.querySelector('#side nav'), kb=document.getElementById('nkomp');
+  if(!sp) return;
+  try{ const s=JSON.parse(localStorage.getItem('hb-nav')||'{}'); if(s.h) R.style.setProperty('--navh',s.h+'px'); if(s.k) document.body.classList.add('nkomp'); }catch(e){}
+  const ment=()=>{ try{ localStorage.setItem('hb-nav',JSON.stringify({h:parseInt(R.style.getPropertyValue('--navh'))||0,k:document.body.classList.contains('nkomp')?1:0})); }catch(e){} };
+  const jel=()=>{ kb.textContent=document.body.classList.contains('nkomp')?'▾':'▴'; }; jel();
+  kb.onclick=e=>{ e.stopPropagation(); document.body.classList.toggle('nkomp'); jel(); ment(); };
+  let y0=null,h0=0;
+  sp.addEventListener('pointerdown',e=>{ if(e.target===kb) return; y0=e.clientY; h0=nav.getBoundingClientRect().height; sp.setPointerCapture(e.pointerId); e.preventDefault(); });
+  sp.addEventListener('pointermove',e=>{ if(y0===null) return; const h=Math.max(40,Math.min(window.innerHeight-200,h0+e.clientY-y0)); R.style.setProperty('--navh',h+'px'); });
+  sp.addEventListener('pointerup',()=>{ if(y0!==null){ y0=null; ment(); } });
+  sp.addEventListener('dblclick',e=>{ if(e.target===kb) return; R.style.removeProperty('--navh'); document.body.classList.remove('nkomp'); jel(); ment(); });
+});
+
+// jobb panel: összecsukás címsávvá (térképcím); állapot megjegyezve (099)
+document.addEventListener('DOMContentLoaded',()=>{
+  const r=document.getElementById('res'); if(!r) return;
+  try{ if(localStorage.getItem('hb-rmin')==='1') document.body.classList.add('rmin'); }catch(e){}
+  const tog=()=>{ document.body.classList.toggle('rmin'); try{ localStorage.setItem('hb-rmin',document.body.classList.contains('rmin')?'1':'0'); }catch(e){} gomb(); setTimeout(()=>{ try{ map.resize(); }catch(e){} },30); };
+  const gomb=()=>{ let b=document.getElementById('rminb'); if(!b){ b=document.createElement('button'); b.id='rminb'; b.onclick=tog; }
+    const min=document.body.classList.contains('rmin'); b.textContent=min?'⌄':'⌃'; b.title=min?'Panel kinyitása':'Panel összecsukása (csak a cím marad, térképcímként)';
+    const h=r.querySelector('h2'); if(h&&b.parentNode!==h&&min){ h.appendChild(b); } else if(!min&&b.parentNode!==r){ r.insertBefore(b,r.firstChild); } };
+  new MutationObserver(()=>{ if(!document.getElementById('rminb')||(document.body.classList.contains('rmin')&&!r.querySelector('h2 #rminb'))) gomb(); }).observe(r,{childList:true});
+  gomb(); if(document.body.classList.contains('rmin')) setTimeout(()=>{ try{ map.resize(); }catch(e){} },300);
+});
+
+// nyelvváltó: a nézet (hash) megmarad
+document.addEventListener('DOMContentLoaded',()=>{ const n=document.getElementById('nyelv'); if(!n) return; const b=n.dataset.nyelvalap||'';
+  n.querySelectorAll('a').forEach(a=>a.onclick=e=>{ e.preventDefault(); const l=a.dataset.l; location.href=b+(l==='hu'?'':l+'/')+'index.html'+location.hash; }); });
+
+/* ---------- 112: nyelvi ellenőrzés (107) és közösségi javítás ---------- */
+// A gép a név- és foglalkozásmezőt Hunspell-szótárral és a kötetek saját szókincsével ellenőrizte: a biztos javításokat elvégezte (ezeket a felugró ablak jelzi),
+// a bizonytalan szavakat „gyanús”-ként jelölte. A látogató bármely tételhez javítást küldhet; a beküldés naplóba kerül, élesíteni csak a szerző tud.
+const NYJ={}, JOV={}; let JVDB=null, JVUSER=null;
+const MEZONEV={2:'név / cégnév',3:'foglalkozás, jelleg',4:'cím'};
+async function nyjLoad(ev){ if(!NYJ[ev]) NYJ[ev]=fetch(`data/javitas/nyelvi_${ev}.json`).then(r=>r.ok?r.json():{}).catch(()=>({})); return NYJ[ev]; }
+async function nyjMutat(t){
+  const J=(await nyjLoad(EV))[t[9]]; const el=document.getElementById('nyjslot'); if(!J||!el) return;
+  let h='';
+  if(J.g&&J.g.length) h+=`<div class="nyj g"><b>⚠ A gép szerint ez a szó hibás lehet:</b> ${J.g.map(([m,w,s])=>`„${esc(w)}”${s&&s.length?` (talán: ${s.map(esc).join(', ')})`:''}`).join('; ')}. Ha tudod a helyeset, küldd be lent.</div>`;
+  if(J.j&&J.j.length) h+=`<div class="nyj"><b>Gépi nyelvi javítás:</b> ${J.j.map(([m,w,x])=>`<s>${esc(w)}</s> → ${esc(x)}`).join(', ')}</div>`;
+  el.innerHTML=h;
+}
+function jvForm(t,f){
+  const sl=document.getElementById('jvslot'); if(!sl) return;
+  sl.innerHTML=`<div class="jvform"><label>Melyik mező? <select id="jvm"><option value="2">név / cégnév</option><option value="3">foglalkozás, jelleg</option><option value="4">cím</option></select></label>
+   <textarea id="jvt" rows="3"></textarea><input id="jvmegj" placeholder="megjegyzés, forrás (nem kötelező)">
+   <div class="row"><button id="jvkuld">Beküldés</button></div><div class="m" id="jvmsg">A javaslat naplóba kerül; a havi átnézés és a szerző jóváhagyása után kerül be az adatba.</div></div>`;
+  const m=document.getElementById('jvm'), ta=document.getElementById('jvt');
+  const fill=()=>{ ta.value=f(+m.value)||''; }; nyjLoad(EV).then(J=>{ const g=J[t[9]]&&J[t[9]].g; if(g&&g.length){ m.value=String(g[0][0]); fill(); } }); fill(); m.onchange=fill;
+  document.getElementById('jvkuld').onclick=()=>jvKuld(t,+m.value,f(+m.value)||'',ta.value.trim(),document.getElementById('jvmegj').value.trim());
+}
+async function jvKuld(t,mezo,eredeti,javasolt,megj){
+  const msg=document.getElementById('jvmsg');
+  if(!javasolt||javasolt===eredeti){ msg.textContent='Nincs változás a szövegben.'; return; }
+  const rec={k:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ev:EV,id:t[9],mezo,eredeti,javasolt,megj,ido:new Date().toISOString()};
+  if(JVDB&&JVUSER){
+    try{ const uid=await JVUSER.id(); const ref=JVDB.doc('javaslatok/'+uid); const d0=await ref.get(); const d=d0&&typeof d0.data==='function'?d0.data():d0; const arr=(d&&d.t)||[];
+      arr.push(rec); await ref.set({t:arr.slice(-500)}); msg.textContent='Köszönjük! A javaslat a naplóba került, jóváhagyásra vár.'; return;
+    }catch(e){ msg.textContent='A beküldés itt nem sikerült; az alábbi linkkel elküldheted.'; }
+  }
+  // tartalék (pl. GitHub Pages): előre kitöltött e-mail
+  const body=`Kötet: ${rec.ev}\nTételazonosító: ${rec.id}\nMező: ${MEZONEV[mezo]}\nEredeti: ${eredeti}\nJavasolt: ${javasolt}\nMegjegyzés: ${megj}`;
+  msg.innerHTML=`<a href="mailto:Laszlo.Ferenczi@ff.cuni.cz?subject=${encodeURIComponent('Halló, Budapest! – javítás '+rec.ev+' '+rec.id)}&body=${encodeURIComponent(body)}">Javaslat elküldése e-mailben</a>`;
+}
+async function jvJovLoad(){
+  if(!JVDB) return;
+  try{ JVDB.collection('jovahagyott').onSnapshot(sn=>{ for(const k in JOV) delete JOV[k];
+      (sn.docs||sn).forEach(d=>{ const v=d.data?d.data():d; if(v&&v.allapot==='elfogadva'){ const key=v.ev+'_'+v.id; (JOV[key]=JOV[key]||{})[v.mezo]=v.javasolt; } }); });
+  }catch(e){}
+}
+async function jvAdmin(){
+  const p=document.getElementById('panel')||null; if(!JVDB) return;
+  const w=document.createElement('div'); w.className='in jvlist';
+  let sor=[], dont={};
+  try{ const js=await JVDB.collection('javaslatok').get(); (js.docs||js).forEach(d=>{ const v=d.data?d.data():d; (v.t||[]).forEach(r=>sor.push({...r,uid:d.id})); });
+       const ds=await JVDB.collection('jovahagyott').get(); (ds.docs||ds).forEach(d=>{ const v=d.data?d.data():d; dont[v.k]=v.allapot; }); }
+  catch(e){ alertBox('A napló nem olvasható: '+e.message); return; }
+  sor.sort((a,b)=>a.ido<b.ido?1:-1);
+  const fugg=sor.filter(r=>!dont[r.k]), kesz=sor.filter(r=>dont[r.k]);
+  const tr=r=>`<tr data-k="${esc(r.k)}"><td>${r.ev}<br><span class="muted">${esc(r.id)}</span></td><td>${esc(MEZONEV[r.mezo])}</td><td><s>${esc(r.eredeti)}</s><br><b>${esc(r.javasolt)}</b>${r.megj?`<br><i>${esc(r.megj)}</i>`:''}</td><td>${esc(r.ido.slice(0,16).replace('T',' '))}</td><td>${dont[r.k]?esc(dont[r.k]):'<button class="ok">Jóváhagy</button><button class="no">Elutasít</button>'}</td></tr>`;
+  w.innerHTML=`<h2>Beküldött javítások</h2><p class="muted">${fugg.length} jóváhagyásra vár · ${kesz.length} elbírálva. A jóváhagyott javítás a tétel felugró ablakában azonnal látszik; az adatba a havi frissítéssel kerül be.</p>
+   <table><tr><th>Kötet, tétel</th><th>Mező</th><th>Eredeti → javasolt</th><th>Beküldve</th><th></th></tr>${fugg.map(tr).join('')}${kesz.map(tr).join('')}</table>`;
+  base(true); document.getElementById('ctrl').innerHTML='<div class="sect"><p class="muted">Jóváhagyási napló – csak a szerző látja. Vissza: bármelyik fül.</p></div>';
+  const P=document.getElementById('page'); P.style.display='block'; P.innerHTML=''; P.appendChild(w);
+  w.querySelectorAll('tr[data-k]').forEach(row=>{ const r=sor.find(x=>x.k===row.dataset.k);
+    const dont1=async a=>{ await JVDB.doc('jovahagyott/'+r.k).set({k:r.k,ev:r.ev,id:r.id,mezo:r.mezo,eredeti:r.eredeti,javasolt:r.javasolt,allapot:a,ido:new Date().toISOString()}); row.lastElementChild.textContent=a; };
+    const ok=row.querySelector('.ok'), no=row.querySelector('.no'); if(ok) ok.onclick=()=>dont1('elfogadva'); if(no) no.onclick=()=>dont1('elutasitva'); });
+}
+function alertBox(t){ console.log(t); }
+if(window.claude&&window.claude.use){
+  window.claude.use('db').then(async db=>{ if(!db) return; JVDB=db; JVUSER=await window.claude.use('user'); jvJovLoad();
+    if(JVUSER&&JVUSER.isOwner&&await JVUSER.isOwner()){ document.body.classList.add('jv-owner'); const b=document.getElementById('jvadmin'); if(b) b.onclick=()=>jvAdmin(); } }).catch(()=>{});
+}
+</script>
+</body>
+</html>

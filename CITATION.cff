@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "Ha felhasználja ezt az adatkészletet vagy kódot, kérjük, hivatkozzon rá az alábbiak szerint. / If you use this dataset or code, please cite it as below."
+title: "Hallo, Budapest! A GIS database and webGIS of the Budapest telephone directories (1906–1950) – dataset, code and website"
+version: 1.0.0
+doi: 10.5281/zenodo.24391859
+date-released: 2026-11-20
+type: dataset
+license:
+  - CC-BY-4.0
+  - MIT
+authors:
+  - family-names: Ferenczi
+    given-names: László
+    orcid: "https://orcid.org/0009-0000-0341-1997"
+    affiliation: "Charles University, Faculty of Arts, Institute of Archaeology (Univerzita Karlova, Filozofická fakulta, Ústav pro archeologii)"
+keywords:
+  - Budapest
+  - telephone directories
+  - historical GIS
+  - urban history
+  - OCR
+  - webGIS
+  - várostörténet

@@ -1,0 +1,23 @@
+ocr_alak;helyes_alak;megjegyzes
+Klanzál-utca;Klauzál-utca;n→u OCR-tévesztés; kerületjel nélkül a Kazal utcára (II.) geokódolódott
+Klanzál-tér;Klauzál-tér;n→u OCR-tévesztés
+Klavzál-utca;Klauzál-utca;v→u OCR-tévesztés
+Klaozál-utca;Klauzál-utca;o→u OCR-tévesztés
+Kiauzál-utca;Klauzál-utca;i→l OCR-tévesztés
+Kiauzál-tér;Klauzál-tér;i→l OCR-tévesztés
+Hársta-utca;Hársfa-utca;t→f OCR-tévesztés; a Harta utcára (I.) geokódolódott
+Háreta-utca;Hársfa-utca;OCR-tévesztés
+Tőrökőr-utca;Törökőr-utca;nem a Torockó utca
+Töröőkör-utca;Törökőr-utca;nem a Torockó utca
+Bzív-utca;Szív-utca;Sz→B OCR-tévesztés (Szív utca, VI.)
+Kazinozy-utca;Kazinczy-utca;c→o OCR-tévesztés
+Kazínozys-utca;Kazinczy-utca;c→o, ráadott s OCR-tévesztés
+Knály-utca;Király-utca;ir→n OCR-tévesztés; a Ali utcára (II.) geokódolódott
+Petőti-utca;Petőfi-utca;f→t OCR-tévesztés
+Petőti-tér;Petőfi-tér;f→t OCR-tévesztés
+Thőköly-út;Thököly-út;ö→ő OCR-tévesztés
+Rippl-Róna-utca;Rippl-Rónai-utca;hiányzó i (OCR)
+Váol-utca;Váli-utca;li→ol OCR-tévesztés
+lpar-utca;Ipar-utca;I→l OCR-tévesztés
+lpar-utcza;Ipar-utcza;I→l OCR-tévesztés
+ÚÜrömi-utca;Ürömi-utca;kettőzött kezdőbetű (OCR)

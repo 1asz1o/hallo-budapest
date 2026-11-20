@@ -1,0 +1,173 @@
+# 1929-es kötet: tételbontás v4 – tűrőbb címfelismerés, névszabályok, névtáras utójavítás, kerületkitöltés
+import re,glob,csv,sys,json,collections,unicodedata
+import parse as P, parse2 as P2
+from rapidfuzz import process,fuzz,distance
+EX=r'(A?Aut|Ant|Avt|Áut|Ánt|Aat|ADt|Aot|Aui|Aul|Ául|Avut|Aunt|J|JJ|Jj|j|A?L|▲L|A?U|▲U|K|Lá|La|Lő|Ló|T|Kr)'
+PH=re.compile(r'(?<![\w-])([*%+]?)'+EX+r'[.,]?\s+([\dOolI]{1,3})\s?[-–—]\s?([\dOolI]{2})([\dOo]?)(?![\d])')
+DG=str.maketrans('OolIÓó','001100')
+PH2=re.compile(r'(?<![a-záéíóöőúüű])(Aut|Ant|J|▲L|AL|L|▲U|AU|U|K|Lá)[.,]?\s+([\dOolIÓó£?á$!]{1,4})\s?[-–—]\s?([\dOolIÓóá?! ]{1,3})')
+NORM={'ADt':'Aut','Aot':'Aut','Aui':'Aut','Aul':'Aut','Ául':'Aut','Avut':'Aut','Aunt':'Aut','JJ':'J','Ant':'Aut','Avt':'Aut','Áut':'Aut','Ánt':'Aut','Aat':'Aut','AAut':'Aut','Jj':'J','j':'J','AL':'▲L','AU':'▲U','La':'Lá','Lő':'Lá','Ló':'Lá'}
+DMAP={'I':'I','1':'I','l':'I','i':'I','T':'I','II':'II','Il':'II','ll':'II','11':'II','IL':'II','lI':'II','1I':'II','I1':'II','H':'II','TI':'II','IT':'II',
+ 'III':'III','Ill':'III','IlI':'III','lll':'III','llI':'III','111':'III','HI':'III','IH':'III','IV':'IV','lV':'IV','1V':'IV','TV':'IV','iV':'IV',
+ 'V':'V','VI':'VI','V1':'VI','Vl':'VI','VL':'VI','Vi':'VI','VT':'VI','VII':'VII','VIl':'VII','VIL':'VII','Vil':'VII','V1I':'VII','Vll':'VII','VH':'VII','VIT':'VII','VTI':'VII',
+ 'VIII':'VIII','VIIl':'VIII','VIll':'VIII','Vill':'VIII','VIIL':'VIII','VIH':'VIII','VHI':'VIII','VlII':'VIII','Vlll':'VIII','VILI':'VIII','VIIT':'VIII',
+ 'IX':'IX','lX':'IX','1X':'IX','iX':'IX','TX':'IX','X':'X'}
+TYPES={'u':'u','n':'u','nu':'u','ú':'u','ü':'u','a':'u','ut':'út','út':'út','üt':'út','át':'út','ot':'út','utca':'utca','tér':'tér','tere':'tere','ter':'tér','tór':'tér','téF':'tér','tér':'tér',
+ 'krt':'krt','kri':'krt','kit':'krt','körút':'körút','rkp':'rkp','rakpart':'rakpart','köz':'köz','sor':'sor','fasor':'fasor','part':'part','udvar':'udvar','lépcső':'lépcső','sétány':'sétány','körönd':'körönd','dűlő':'dűlő','liget':'liget','útja':'útja','utja':'útja'}
+TY='('+'|'.join(sorted(TYPES,key=len,reverse=True))+')'
+NUM=r'\s*(\d{1,3}(?:[/-]\d{1,3})?(?:\s?/\s?[a-z])?)'
+A1=re.compile(r'(?<![\w])([IVXLlTHi1ÍívÌ]{1,5})\s?[.,]\s?((?:[A-ZÁÉÍÓÖŐÚÜŰ][\wáéíóöőúüű\'’]*\.?[ -]){0,3}[A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű][\wáéíóöőúüű\'’]*)\s?[- ]\s?'+TY+r'\b\.?,?'+NUM)
+A2=re.compile(r'((?:[A-ZÁÉÍÓÖŐÚÜŰ][\wáéíóöőúüű\'’]*[ -]){0,2}[A-ZÁÉÍÓÖŐÚÜŰ][\wáéíóöőúüű\'’]*)\s?-\s?'+TY+r'\b\.?,?'+NUM)
+SUBURB=re.compile(r'\b(Ú|U)jpest|Kispest|Pest(szent)?erzsébet|Erzsébetfalva|Pestszentlőrinc|Rákospalota|Budafok|Csepel|Pestújhely|Pestujhely|Sashalom|Mátyásföld|Rákosszentmihály|Albertfalva|Kelenföld|Rákoshegy|Rákosliget|Soroksár|Budakeszi|Cinkota|Nagytétény|Békásmegyer|Pesthidegkút|Rákoscsaba|Rákoskeresztúr|Kistarcsa')
+SUBK=re.compile(r'^[\W_]*(Lakás[a]?|Főnök|Iroda|Irodá\w*|Városi iroda|Üzlet\w*|Gyár\w*|Raktár\w*|Telep\w*|Műhely\w*|Fiók\w*|Igazgató\w*|Üzem\w*|Központ\w*|Rendel\w*|Nyári lak\w*|Villa\w*|Magánlak\w*|Éjjel\w*|Ugyanott|U\. ?o\.)\b')
+CONN={'és','dr.','dr','özv.','ifj.','id.','br.','gr.','vitéz','lovag','báró','gróf','de','von','és társa','r.-t.','r.-t','rt.','utóda','utódai','testvérek','fivérek'}
+AFTER_ES={'társa','társai','tsa','tsa.','tsai','fia','fiai','neje','fivére','testvére','veje'}
+def droman(t):
+    t=t.replace('H','II').translate(str.maketrans('ÍíÌvil1LT','IIIVIIIII'))
+    return t if t in ('I','II','III','IV','V','VI','VII','VIII','IX','X') else None
+def fold(s): return ''.join(c for c in unicodedata.normalize('NFD',s.lower()) if unicodedata.category(c)!='Mn')
+def clean_text(t):
+    t=re.sub(r'-\s+'+TY+r'\b(?=[.,]?\s*\d)',r'-\1',t)                              # „Eszter- u. 27” -> „Eszter-u. 27”
+    t=re.sub(r'([a-záéíóöőúüű])-\s[.,:;!|]?\s?([a-záéíóöőúüű])',r'\1\2',t)       # sorvégi elválasztás (zajjal is)
+    t=re.sub(r'íi|ií','i',t); t=re.sub(r'([a-z])í([a-z])(?=[a-z])',lambda m:m.group(0),t)
+    return t
+def split_name(head):
+    toks=head.split(); name=[]; i=0
+    while i<len(toks):
+        w=toks[i]; lw=w.lower().strip(',')
+        if re.match(r'^[A-ZÁÉÍÓÖŐÚÜŰ]',w) or lw in CONN or re.match(r'^(dr\.?-?né|-né)',w):
+            name.append(w)
+            if lw=='és' and i+1<len(toks) and toks[i+1].lower().strip(',.') in AFTER_ES: name.append(toks[i+1]); i+=1
+            if w.endswith(','): break
+        elif any(re.match(r'^r\.?-?t\.?,?$',x) for x in toks[i:i+3]) and len(name)<=2:      # cégnév kisbetűs köznévvel: „Diósdi kőbánya r.-t.”
+            j=next(k for k in range(i,i+3) if k<len(toks) and re.match(r'^r\.?-?t\.?,?$',toks[k])); name+=toks[i:j+1]; i=j
+        else: break
+        i+=1
+    return ' '.join(name).rstrip(','),' '.join(toks[len(name):])
+def addr(body):
+    m=None
+    for m in A1.finditer(body): pass
+    if m and droman(m.group(1)):
+        return droman(m.group(1)),m.group(2).strip(' -')+'-'+TYPES[m.group(3)],re.sub(r'\s','',m.group(4)),body[:m.start()].strip(' ,.(')
+    m=None
+    for m in A2.finditer(body): pass
+    if m: return '',m.group(1).strip(' -')+'-'+TYPES[m.group(2)],re.sub(r'\s','',m.group(3)),body[:m.start()].strip(' ,.(')
+    return '','','',body.strip(' ,.')
+def rows(indir):
+    out=[]
+    for e in P2.entries(indir):
+        raw=clean_text(' '.join(e['lines'])); eid=f"1929-{e['page']:04d}-{e['col']}-{e['y']:05d}"
+        base=dict(id=eid,page=e['page'],col=e['col'],y=e['y'],conf=round(min(e['conf'])),sorok=len(e['lines']),raw=raw)
+        ms=list(PH.finditer(raw))
+        if not ms:
+            if re.search(r',? [l1I]\. [A-ZÁÉÍÓÖŐÚÜŰ]',raw) and len(raw)<140 and not A1.search(raw): out.append(dict(base,type='utalo')); continue
+            # második menet: zajos hívószám, illetve szám nélkül is értékelhető cím
+            m2=None
+            for m2 in PH2.finditer(raw): pass
+            body=raw[:m2.start()] if m2 else raw
+            k,u,h,head=addr(body)
+            if (m2 or u) and re.match(r'^[\W_]*[A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]',head) and len(raw)>=28 and e['start_ok']:
+                r=dict(base,type='fo',szulo='',kerulet=k,utca=u,hazszam=h,jel='',tovabbi_szam='',elohivo='')
+                r['nev'],r['jelleg']=split_name(re.sub(r'^[\W_]+','',head))
+                if m2: r['kozpont']=NORM.get(m2.group(1),m2.group(1)); r['szam']=re.sub(r'[^0-9-]','?',(m2.group(2)+'-'+m2.group(3)).translate(DG).replace(' ','')); r['szam_bizonytalan']='1'
+                else: r['kozpont']=''; r['szam']=''; r['szam_bizonytalan']='2'
+                sb=SUBURB.search(body); r['telepules']=sb.group(0).replace('Ujpest','Újpest') if sb else ('Budapest' if k else '')
+                r['lakas']='1' if re.search(r'\b[Ll]ak(ása|ás|\.)',body) else '0'
+                out.append(r); continue
+            out.append(dict(base,type='szam_nelkul')); continue
+        segs=[]; prev=0
+        for i,m in enumerate(ms):
+            seg=raw[prev:m.start()]
+            if i>0 and not SUBK.match(seg) and not A1.search(seg) and not A2.search(seg): segs[-1]['tov'].append(m); prev=m.end(); continue
+            segs.append(dict(text=seg,m=m,tov=[])); prev=m.end()
+        for i,s in enumerate(segs):
+            m=s['m']; r=dict(base); r['kozpont']=NORM.get(m.group(2),m.group(2)); r['szam']=(m.group(3)+'-'+m.group(4)).translate(DG); r['jel']=m.group(1); r['szam_bizonytalan']='1' if m.group(5) or re.search('[OolI]',m.group(3)+m.group(4)) else ''
+            r['tovabbi_szam']=', '.join(x.group(0).strip() for x in s['tov'])
+            r['kerulet'],r['utca'],r['hazszam'],head=addr(s['text'])
+            sb=SUBURB.search(s['text']); r['telepules']=sb.group(0).replace('Ujpest','Újpest').replace('Pestujhely','Pestújhely') if sb else ('Budapest' if r['kerulet'] else '')
+            r['elohivo']=(re.search(r'\*\s?(\d{3}\s?-\s?\d{2})',s['text']) or [None,''])[1].replace(' ','')
+            if i==0 and not SUBK.match(head) and re.match(r'^[\W_]*[A-ZÁÉÍÓÖŐÚÜŰ]',head):
+                r['type']='fo'; r['nev'],r['jelleg']=split_name(re.sub(r'^[\W_]+','',head)); r['szulo']=''
+            else: r['type']='al'; r['nev']=''; r['jelleg']=head; r['szulo']=eid if i>0 else ''; r['id']=eid+(f"-{i}" if i>0 else '')
+            r['lakas']='1' if re.search(r'\b[Ll]ak(ása|ás|\.)',s['text']) else '0'
+            out.append(r)
+    return out
+# ---------- utójavítás a teljes táblán ----------
+def post(R,log=None):
+    E=[r for r in R if r.get('type') in('fo','al')]
+    for r in E:
+        for k in ('nev_ocr','utca_ocr','kerulet_ocr','kerulet_forras'): r[k]=''
+    # 1) utcanévtár a saját gyakoriságokból
+    cnt=collections.Counter(r['utca'] for r in E if r['utca'])
+    canon=[s for s,c in cnt.items() if c>=6]; cf={}
+    for s in canon: cf.setdefault(fold(s),s) if cnt[s]<cnt.get(cf.get(fold(s),s),0) else cf.__setitem__(fold(s),s)
+    keys=list(cf); fixes={}
+    for s,c in cnt.items():
+        if c>=6 and cf[fold(s)]==s: continue
+        f=fold(s)
+        if f in cf: fixes[s]=cf[f]; continue
+        typ=f.rsplit('-',1)[-1]; cand=process.extractOne(f,[k for k in keys if k.rsplit('-',1)[-1]==typ and abs(len(k)-len(f))<=2],scorer=fuzz.ratio,score_cutoff=86)
+        if cand and cnt[cf[cand[0]]]>=4*c: fixes[s]=cf[cand[0]]
+    for r in E:
+        if r['utca'] in fixes: r['utca_ocr']=r['utca']; r['utca']=fixes[r['utca']]
+    # 2) keresztnév-névtár (a név 2. szava), 1 betűnyi eltérésig
+    gn=collections.Counter()
+    for r in E:
+        t=r['nev'].split()
+        if r['type']=='fo' and len(t)>=2: gn[t[1].strip(',.')]+=1
+    def confus(a,b):
+        if fold(a)==fold(b): return a!=b
+        if len(a)!=len(b): return False
+        d=[(x,y) for x,y in zip(fold(a),fold(b)) if x!=y]
+        return len(d)==1 and frozenset(d[0]) in CONF
+    gcan=[]
+    for g,c in gn.most_common():
+        if c<25: break
+        if len(g)<3 or not g[0].isupper(): continue
+        if any(gn[h]>=6*c and confus(h,g) for h in gcan): continue      # gyakori OCR-változat, nem önálló név
+        gcan.append(g)
+    gset=set(gcan)
+    def fixg(w):
+        core=w.strip(',.')
+        suf='né' if core.endswith('né') and core[:-2] not in gset and len(core)>5 else ''
+        base=core[:-2] if suf else core
+        if not base or base in gset or len(base)<4 or not base[0].isupper(): return w
+        if suf and base[-1] in 'áé' and (base[:-1]+{'á':'a','é':'e'}[base[-1]]) in gset: return w      # Béláné, Gézáné: szabályos nyúlás
+        c=[g for g in gcan if confus(g,base)]
+        return w.replace(core,c[0]+suf) if c else w
+    for r in E:
+        if r['type']!='fo': continue
+        t=r['nev'].split()
+        if len(t)>=2:
+            new=[t[0]]+[fixg(w) for w in t[1:]]
+            if new!=t: r['nev_ocr']=r['nev']; r['nev']=' '.join(new)
+    # 4) kerület érvényessége (1929: I–X) és kitöltése az utcából
+    for r in E:
+        if r['kerulet'] and r['kerulet'] not in ('I','II','III','IV','V','VI','VII','VIII','IX','X'): r['kerulet']=''
+    sd=collections.defaultdict(collections.Counter)
+    for r in E:
+        if r['utca'] and r['kerulet']: sd[r['utca']][r['kerulet']]+=1
+    for r in E:
+        d=sd.get(r['utca'])
+        if r['kerulet']:
+            r['kerulet_forras']='nyomat'
+            if d and sum(d.values())>=10:
+                k,c=d.most_common(1)[0]
+                if k!=r['kerulet'] and c/sum(d.values())>=0.95: r['kerulet_ocr']=r['kerulet']; r['kerulet']=k; r['kerulet_forras']='utcabol_javitva'
+            continue
+        if d and not SUBURB.search(r['raw']):
+            k,c=d.most_common(1)[0]
+            if sum(d.values())>=5 and c/sum(d.values())>=0.9: r['kerulet']=k; r['kerulet_forras']='utcabol'; r['telepules']=r['telepules'] or 'Budapest'
+    # 5) származtatott mezők a társadalomtörténeti elemzéshez
+    ORG=re.compile(r'\b(r\.?-?t\.?|rt\.|és társa|és tsa|és fia|és fiai|testvérek|fivérek|utóda|gyár\w*|bank\w*|szövetkezet\w*|egyesület\w*|egylet\w*|hivatal\w*|minisztérium\w*|igazgatóság\w*|intézet\w*|társaság\w*|társulat\w*|vállalat\w*|iskola\w*|kórház\w*|szálló\w*|kávéház\w*|szanatórium\w*|művek|üzem\w*|kiadóhivatal\w*|szerkesztőség\w*|követség\w*|konzulátus\w*|plébánia\w*|hitközség\w*|részvénytárs\w*|ipar r)',re.I)
+    for r in E:
+        t=(r.get('nev') or '')+' '+(r.get('jelleg') or '')
+        r['nyilv_allomas']='1' if re.search(r'Ny[ií]lv\.?\s?[áa]',r['raw']) else '0'
+        mm=re.search(r'\((\d{1,2})\s?m\.\s?[áa]\.?\)',r['raw']); r['mellekallomas']=mm.group(1) if mm else ''
+        r['dr']='1' if re.search(r'\bdr\b',t) else '0'
+        r['no']='1' if re.search(r'(né\b|\bözv\b)',r.get('nev') or '') else '0'
+        r['elofizeto_tipus']='' if r['type']=='al' else ('szervezet' if ORG.search(t) else 'szemely')
+    if log is not None: log.update(utca_javitas=len(fixes),utca_alak=len(cnt),keresztnev_tar=len(gcan))
+    return R
+CONF={frozenset(p) for p in [('c','e'),('f','l'),('f','i'),('f','t'),('l','i'),('n','u'),('m','n'),('h','b'),('o','c'),('r','n'),('s','z'),('t','l')]}
+COLS=['id','szulo','page','col','type','nev','jelleg','lakas','telepules','kerulet','kerulet_forras','utca','hazszam','elofizeto_tipus','dr','no','nyilv_allomas','mellekallomas','kozpont','jel','szam','tovabbi_szam','szam_bizonytalan','elohivo','sorok','conf','nev_ocr','utca_ocr','kerulet_ocr','raw']
