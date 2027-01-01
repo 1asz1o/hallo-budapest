@@ -1,0 +1,47 @@
+# name: (top, bottom or None, [whiteout rects (x0,y0,x1,y1)])
+S={
+'037_abra1_agazatok.png':(50,950,[]),
+'037_abra2_telephelyi_hanyados.png':(80,1080,[]),
+'038_abra1_cellak_dendrogram_terkep.png':(0,1158,[]),
+'038_abra2_rovatok_dendrogram.png':(105,1262,[]),
+'038_abra3_keruletek_dendrogram.png':(88,None,[]),
+'048_abra1_tulajdonostipus_keruletenkent.png':(0,890,[(0,0,1500,64)]),
+'048_abra2_berjovedelem_cellak.png':(310,1295,[]),
+'048_abra3_agazatok_haztulajdon.png':(62,1240,[]),
+'051_abra1_lakok_berotod.png':(97,1675,[]),
+'053_abra1_tokearamlas_db_ber.png':(100,1100,[(0,1099,2300,1120)]),
+'053_abra2_budai_masodotthonok.png':(76,None,[(0,1185,800,1240)]),
+'053_abra5_tulajdonostipus_lakok.png':(62,1090,[]),
+'054_abra1_nagyuzem_kornyezet_belso.png':(0,1050,[(0,0,2240,100)]),
+'054_abra1_nagyuzem_kornyezet_kulso.png':(0,1050,[(0,0,2240,100)]),
+'054_abra2_konstellaciok.png':(140,1725,[]),
+'054_abra3_cegtulajdonu_hazak.png':(62,1641,[]),
+'194_abra1_cegek_allapot_sorozat.png':(100,None,[]),
+'194_abra2_cegek_valtozas_sorozat.png':(90,None,[]),
+'194_abra3_cegek_diagramok.png':(0,640,[]),
+'194_abra4_cegek_keruletek.png':(60,None,[]),
+'196_abra_halozat_ujjaepites_1945_1947.png':(80,None,[(0,1262,1380,1312)]),
+'200_abra1_utcak_tengelyei.png':(85,None,[]),
+'200_abra2_tipusok_stabilitasa.png':(100,None,[]),
+'200_abra3_kerulethatarok.png':(110,None,[]),
+'200_abra4_agazatok_teherpalyaudvarok.png':(140,None,[]),
+'200_abra5_csomopontok_terkep.png':(78,None,[]),
+'202_abra_dbscan_1929.png':(94,None,[]),
+'202_abra_ket_abrazolas_1929.png':(100,None,[]),
+'H003_abra1_foldrajzi_proba.png':(120,690,[]),
+'H003_abra2_szemely_ceg_haz.png':(110,1560,[]),
+'H003_abra3_ceg_osszefonodas.png':(110,1425,[]),
+}
+for y in [1906,1917,1921,1929,1936,1941,1945,1946,1947,1948,1949,1950]:
+    S[f'194_terkep_cegek_{y}.png']=(74,None,[(430,1273,790,1292)])
+for L in ['hu','en','fr','de']:
+    S[f'agazati_egyutt_telepedes_{L}.png']=(110,1090,[])
+    S[f'bunos_cegelit_{L}.png']=(90,1420,[])
+    S[f'bunos_kozos_perek_{L}.png']=(90,1390,[])
+    S[f'bunos_politikai_foglalkozas_{L}.png']=(90,1370,[])
+    S[f'bunos_szerep_munkahely_{L}.png']=(90,1565,[])
+    S[f'bunos_telefon_haz_{L}.png']=(85,1165,[])
+    S[f'cegjegyzes_halo_gerinc_{L}.png']=(100,1095,[])
+    S[f'cegjegyzes_halo_idosor_{L}.png']=(110,635,[])
+    S[f'halo_idoben_berotod_{L}.png']=(120,1025,[])
+    S[f'halo_idoben_tokearamlas_{L}.png']=(100,615,[])

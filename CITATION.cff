@@ -1,10 +1,12 @@
 cff-version: 1.2.0
 message: "Ha felhasználja ezt az adatkészletet vagy kódot, kérjük, hivatkozzon rá az alábbiak szerint. / If you use this dataset or code, please cite it as below."
 title: "Hallo, Budapest! A GIS database and webGIS of the Budapest telephone directories (1906–1950) – dataset, code and website"
-version: 1.0.0
+version: 2.0.0
 doi: 10.5281/zenodo.24391859
-date-released: 2026-11-20
+date-released: 2027-01-01
 type: dataset
+url: "https://1asz1o.github.io/hallo-budapest/"
+repository-code: "https://github.com/1asz1o/hallo-budapest"
 license:
   - CC-BY-4.0
   - MIT
