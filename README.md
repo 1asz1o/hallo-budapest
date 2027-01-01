@@ -18,7 +18,7 @@ Budapest telephone directories (alphabetical sections 1906, 1917, 1929, 1936, 19
 | Map of defendants | political trials, press trials, people's courts |
 | Crisis phenomena | nine turning points, 1914–1950 |
 | Base maps | switching and comparing historical base maps |
-| Processed sources and literature; Method and licence | volumes, archival material, literature; processing, data protection, citation |
+| Processed sources and literature; Method and licence | volumes, archival material, literature; processing, checks, citation |
 
 ## Contents of this repository
 | Folder / file | Content |
