@@ -28,9 +28,8 @@ Budapest telephone directories (alphabetical sections 1906, 1917, 1929, 1936, 19
 | `konkordancia/` | street-name corrections (manual table, per-volume topographic corrections), renaming concordance, language-correction dictionary |
 | `kod/` | processing and website code (Python, JavaScript, Jupyter notebooks without outputs); file and folder names carry the step numbers of `FOLYAMAT.md` |
 | `FOLYAMAT.md` | process description, software background, fixed rules, decision log (in Hungarian) |
+| *(Zenodo only)* `tablak/` | the website's data layers as CSV tables (directory entries per year, companies, defendants' map, clusters, districts, streets); list and columns in `tablak/TABLAK.md` |
 | `LICENSE`, `LICENSE-DATA.md` | code: MIT; data, figures, texts: CC BY 4.0; OpenStreetMap-derived data: ODbL |
-
-The Zenodo record (DOI above) holds the same website and code, and the website's data layers as CSV tables.
 
 CSV files are UTF-8 (with BOM), semicolon-separated; coordinates in WGS84 (EPSG:4326). Column names and contents are in Hungarian (e.g. *nev* = name, *jelleg* = occupation/type, *cim* = address, *hivoszam* = phone number, *agazat* = sector, *utca_mai* = present-day street).
 
