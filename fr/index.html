@@ -271,7 +271,7 @@ body.rmin .maplibregl-ctrl-top-right{top:72px}
   <div id="nsplit" title="Faire glisser pour régler la proportion menu/commandes · double clic : par défaut"><button id="nkomp" title="Menu compact (sans sous-titres)">▴</button></div>
   <div id="ctrl"></div>
   <button id="jvadmin" title="Visible par l’auteur seul ; les visiteurs voient le bouton « Je vois une erreur » dans les fenêtres des entrées">Vue auteur : corrections soumises</button>
-  <div class="credit">© 2026 László Ferenczi · données et textes : <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a><br><span id="kontakt">Univerzita Karlova, Filozofická fakulta, Ústav pro archeologii (Prague)<br>PRIMUS/24/SSH/012 · Laszlo.Ferenczi@ff.cuni.cz<br>ORCID: <a href="https://orcid.org/0009-0000-0341-1997" target="_blank" rel="noopener">0009-0000-0341-1997</a></span></div>
+  <div class="credit">© 2026 László Ferenczi · données et textes : <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a><br><span id="kontakt">Laszlo.Ferenczi@ff.cuni.cz</span></div>
 </aside>
 <div id="res"></div>
 <div class="rsz" id="lrsz" title="Faire glisser pour régler la largeur du panneau gauche (double clic : taille par défaut)"></div>
@@ -2194,7 +2194,7 @@ function viewModszer(){
   const p=document.getElementById('page'); p.style.display='block';
   p.innerHTML=`<div class="in"><h2>Méthode et sources</h2>
   <p><b>Halló, Budapest!</b> est une base de données cartographique construite à partir des annuaires téléphoniques de Budapest (1906–1950). Chaque abonné des volumes – entreprise, administration, boutique, cabinet ou logement privé – est un point sur la carte, placé à sa propre adresse imprimée. Les points montrent quelle activité se déroulait où dans la ville, et comment cela a changé au fil des décennies des deux guerres mondiales, de la crise économique et des nationalisations. D’autres sources publiques sont reliées aux annuaires : registres des maisons et des propriétaires, répertoires d’entreprises, actes notariés, répertoire des dossiers de procès pénaux et photographies.</p>
-  <p>Cet onglet décrit comment une page imprimée est devenue un point sur la carte, comment les entrées sont classées par secteur économique, comment les années peuvent être comparées, et à quoi les données ne peuvent pas servir. Le traitement comporte cinq étapes :</p>
+  <p>Nous montrons ci-dessous comment une page imprimée est devenue un point sur la carte, comment les entrées sont classées par secteur économique, comment les années peuvent être comparées, et à quoi les données ne peuvent pas servir. Le traitement comporte cinq étapes :</p>
   <ol>
   <li><b>Texte.</b> Reconnaissance automatique du texte (OCR) des images de page, puis relecture des entrées mal lues par une méthode plus puissante.</li>
   <li><b>Entrées.</b> Découpage des lignes en abonnés et en champs : nom, profession, arrondissement, rue, numéro, numéro d’appel.</li>
@@ -3093,7 +3093,7 @@ function urlKer(){ return new Promise(res=>{ const b=bar(); let row=b.querySelec
 let DB=null, OVR={}, APPLYING=false, EDIT=null, PUR=null, RNG=null;
 const nezet=()=>(location.hash.slice(1).split(/[?&]/)[0]||'varos');
 const kulcs=v=>L+'__'+v.replace(/[^A-Za-z0-9_-]/g,'_');
-const tarolok=()=>['res','page'].map(i=>document.getElementById(i)).filter(e=>e&&e.style.display!=='none'&&e.offsetParent!==null);
+const tarolok=()=>['res','page'].map(i=>{ const e=document.getElementById(i); return (i==='page'&&e&&e.querySelector(':scope>div.in'))||e; }).filter(e=>e&&e.style.display!=='none'&&e.offsetParent!==null);
 const jelolt=c=>[...c.querySelectorAll(SEL)].filter(e=>!e.querySelector('input,select,button,textarea,canvas,svg,table')&&!e.closest('.ac,#edbar'));
 const nrm=h=>String(h||'').replace(/ data-ed[a-z]*="[^"]*"/g,'').replace(/ contenteditable="[^"]*"/g,'').replace(/\s+/g,' ').replace(/> </g,'><').trim();
 const htxt=h=>(h.dataset.nrm||h.textContent).replace(/\s+/g,' ').trim();
@@ -3110,9 +3110,9 @@ function blokkok(c){ const out=[];
       if(par===c&&n.nodeType===1&&(n.classList.contains('bev276')||(n.classList.contains('edsec')&&/^#bev276\|/.test(n.dataset.edk||'')))){ out.push({h:null,k:'#bev276',n:[n]}); cur=null; return; }   /* 278: a „Röviden” keret szerkeszthető */
       if(n.nodeType===1&&(n.tagName==='H4'||n.tagName==='H3')){ cur={h:n,k:pk+htxt(n),n:[]}; out.push(cur); return; }
       if(n.nodeType===1&&(n.tagName==='SUMMARY'||n.tagName==='H2'||n.tagName==='DETAILS'||n.tagName==='TEXTAREA'||n.id==='rminb'||n.classList.contains('idosik'))){ if(par===c) cur=null; return; }
-      if(cur) cur.n.push(n); else if(par!==c) intro.push(n);
+      if(cur) cur.n.push(n); else if(par!==c||c.classList.contains('in')) intro.push(n);
     });
-    if(par!==c&&intro.some(n=>n.nodeType===1||n.textContent.trim())) out.push({h:null,k:pk+'#bevezeto',n:intro});
+    if((par!==c||c.classList.contains('in'))&&intro.some(n=>n.nodeType===1||n.textContent.trim())) out.push({h:null,k:pk+'#bevezeto',n:intro});
   });
   return out; }
 const tiltott=b=>b.n.some(n=>n.nodeType===1&&(n.matches(TILT)||n.querySelector(TILT)));

@@ -271,7 +271,7 @@ body.rmin .maplibregl-ctrl-top-right{top:72px}
   <div id="nsplit" title="Drag to set the ratio of menu and controls · double-click: default"><button id="nkomp" title="Compact menu (without subtitles)">▴</button></div>
   <div id="ctrl"></div>
   <button id="jvadmin" title="Visible to the author only; visitors see the “I see an error” button in the entry pop-ups">Author view: submitted corrections</button>
-  <div class="credit">© 2026 László Ferenczi · data and texts: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a><br><span id="kontakt">Univerzita Karlova, Filozofická fakulta, Ústav pro archeologii (Prague)<br>PRIMUS/24/SSH/012 · Laszlo.Ferenczi@ff.cuni.cz<br>ORCID: <a href="https://orcid.org/0009-0000-0341-1997" target="_blank" rel="noopener">0009-0000-0341-1997</a></span></div>
+  <div class="credit">© 2026 László Ferenczi · data and texts: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a><br><span id="kontakt">Laszlo.Ferenczi@ff.cuni.cz</span></div>
 </aside>
 <div id="res"></div>
 <div class="rsz" id="lrsz" title="Drag to set the width of the left panel (double-click: default size)"></div>
@@ -2194,7 +2194,7 @@ function viewModszer(){
   const p=document.getElementById('page'); p.style.display='block';
   p.innerHTML=`<div class="in"><h2>Method and sources</h2>
   <p><b>Halló, Budapest!</b> is a map-based database built from the Budapest telephone directories (1906–1950). Every subscriber in the volumes – firm, office, shop, surgery or private home – is a point on the map, placed at its own printed address. The points show what kind of activity took place where in the city, and how this changed through the decades of the two world wars, the economic crisis and nationalisation. Further public sources are linked to the directories: house and owner registers, company registers, notarial deeds, the case register of criminal trials, and photographs.</p>
-  <p>This tab describes how a printed page became a point on the map, how entries are assigned to economic sectors, how the years can be compared, and what the data cannot be used for. Processing has five steps:</p>
+  <p>Below we show how a printed page became a point on the map, how entries are assigned to economic sectors, how the years can be compared, and what the data cannot be used for. Processing has five steps:</p>
   <ol>
   <li><b>Text.</b> Automatic text recognition (OCR) of the page images, then re-reading of poorly read entries with a stronger method.</li>
   <li><b>Entries.</b> Splitting the lines into subscribers and fields: name, occupation, district, street, house number, telephone number.</li>
@@ -3093,7 +3093,7 @@ function urlKer(){ return new Promise(res=>{ const b=bar(); let row=b.querySelec
 let DB=null, OVR={}, APPLYING=false, EDIT=null, PUR=null, RNG=null;
 const nezet=()=>(location.hash.slice(1).split(/[?&]/)[0]||'varos');
 const kulcs=v=>L+'__'+v.replace(/[^A-Za-z0-9_-]/g,'_');
-const tarolok=()=>['res','page'].map(i=>document.getElementById(i)).filter(e=>e&&e.style.display!=='none'&&e.offsetParent!==null);
+const tarolok=()=>['res','page'].map(i=>{ const e=document.getElementById(i); return (i==='page'&&e&&e.querySelector(':scope>div.in'))||e; }).filter(e=>e&&e.style.display!=='none'&&e.offsetParent!==null);
 const jelolt=c=>[...c.querySelectorAll(SEL)].filter(e=>!e.querySelector('input,select,button,textarea,canvas,svg,table')&&!e.closest('.ac,#edbar'));
 const nrm=h=>String(h||'').replace(/ data-ed[a-z]*="[^"]*"/g,'').replace(/ contenteditable="[^"]*"/g,'').replace(/\s+/g,' ').replace(/> </g,'><').trim();
 const htxt=h=>(h.dataset.nrm||h.textContent).replace(/\s+/g,' ').trim();
@@ -3110,9 +3110,9 @@ function blokkok(c){ const out=[];
       if(par===c&&n.nodeType===1&&(n.classList.contains('bev276')||(n.classList.contains('edsec')&&/^#bev276\|/.test(n.dataset.edk||'')))){ out.push({h:null,k:'#bev276',n:[n]}); cur=null; return; }   /* 278: a „Röviden” keret szerkeszthető */
       if(n.nodeType===1&&(n.tagName==='H4'||n.tagName==='H3')){ cur={h:n,k:pk+htxt(n),n:[]}; out.push(cur); return; }
       if(n.nodeType===1&&(n.tagName==='SUMMARY'||n.tagName==='H2'||n.tagName==='DETAILS'||n.tagName==='TEXTAREA'||n.id==='rminb'||n.classList.contains('idosik'))){ if(par===c) cur=null; return; }
-      if(cur) cur.n.push(n); else if(par!==c) intro.push(n);
+      if(cur) cur.n.push(n); else if(par!==c||c.classList.contains('in')) intro.push(n);
     });
-    if(par!==c&&intro.some(n=>n.nodeType===1||n.textContent.trim())) out.push({h:null,k:pk+'#bevezeto',n:intro});
+    if((par!==c||c.classList.contains('in'))&&intro.some(n=>n.nodeType===1||n.textContent.trim())) out.push({h:null,k:pk+'#bevezeto',n:intro});
   });
   return out; }
 const tiltott=b=>b.n.some(n=>n.nodeType===1&&(n.matches(TILT)||n.querySelector(TILT)));
