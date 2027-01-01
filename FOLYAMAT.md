@@ -128,7 +128,6 @@ Minden futtatás a mentett geokódolt alapállapotból indul, így a javítások
 ### Adatvédelem és közzététel
 - Személynév a céghálókban csak akkor jelenik meg, ha a cégjegyző név és cím alapján, legalább 0,95 bizonyossággal azonosítható a nyilvános 1929-es telefonkönyvben. Ilyenkor is a telefonkönyvi névalakkal.
 - A levéltári forrásokból származó személyekhez lakóhely nem jelenik meg.
-- Bűnözéstörténeti réteg csak összesítve.
 - Eltávolítási kérés a GitHub-oldalon (Issues) nyújtható be.
 - Az ingatlan-címtári kivágásokon a tulajdonosok és más személyek neve takarva van.
 - Névből származásra vagy vallásra nem következtetünk.
